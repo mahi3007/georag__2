@@ -1,0 +1,13 @@
+{
+  "purpose": "prototype screening; not statutory constraints or legal approval",
+  "water_proximity_m": 100,
+  "steep_slope_deg": 15,
+  "remote_road_m": 500,
+  "bits": {
+    "1": "mapped surface water",
+    "2": "within 100 m of mapped water or waterway",
+    "4": "slope >= 15 degrees",
+    "8": "distance to mapped motor road > 500 m"
+  },
+  "notes": "All values are project demonstration parameters; not official legal thresholds. Raster distance uses 30 m cells; 2\u20139 m statutory buffers cannot be reliably assessed at this scale."
+}

@@ -86,11 +86,11 @@ class RasterGrid:
 
     @property
     def bounds(self) -> Tuple[float, float, float, float]:
-        t = self.transform
-        left, top = t[2], t[5]
-        right = left + t[0] * self.width
-        bottom = top + t[4] * self.height
-        return (left, bottom, right, top)
+        # transform is stored in GDAL order: (x0, px_w, rot_x, y0, rot_y, px_h)
+        x0, px_w, rot_x, y0, rot_y, px_h = self.transform
+        corners_x = [x0, x0 + px_w * self.width, x0 + rot_x * self.height, x0 + px_w * self.width + rot_x * self.height]
+        corners_y = [y0, y0 + rot_y * self.width, y0 + px_h * self.height, y0 + rot_y * self.width + px_h * self.height]
+        return (float(min(corners_x)), float(min(corners_y)), float(max(corners_x)), float(max(corners_y)))
 
     @property
     def pixel_size(self) -> float:
@@ -303,8 +303,6 @@ def read_patch(
         idx = list(bands) if bands is not None else list(range(1, ds.count + 1))
         sub = ds.read(indexes=idx, window=win).astype(np.float32)
         nodata = ds.nodata
-        if nodata is not None and not np.isnan(fill):
-            pass
         if nodata is not None:
             sub[sub == np.float32(nodata)] = np.float32(fill)
         out[:, rr0 - r0:rr1 - r0, cc0 - c0:cc1 - c0] = sub
@@ -323,7 +321,8 @@ def is_projected_crs(crs: Optional[str]) -> bool:
         from pyproj import CRS
         return bool(CRS.from_user_input(crs).is_projected)
     except Exception:
-        return "326" in str(crs) or "327" in str(crs)
+        c = str(crs).upper()
+        return "EPSG:326" in c or "EPSG:327" in c
 
 
 def choose_area_crs(grid: RasterGrid) -> Tuple[str, bool]:

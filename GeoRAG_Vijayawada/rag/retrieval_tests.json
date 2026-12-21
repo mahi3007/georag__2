@@ -1,0 +1,191 @@
+{
+  "status": "passed",
+  "index_vectors": 2091,
+  "questions": [
+    {
+      "question": "What is the buffer distance from a major river inside a local authority and from a large lake FTL?",
+      "retrieval": [
+        {
+          "file": "AP_Land_Development_GO275_2017.pdf",
+          "page": 32,
+          "url": "https://ahuda.ap.gov.in/pdf/2019/10/G.O.Ms_.No_.275-Dt.18-07-2017-Layout-Rules-2017.pdf#page=32",
+          "semantic_similarity": 0.59563,
+          "extraction": "pdf_text"
+        },
+        {
+          "file": "AP_Land_Development_GO275_2017.pdf",
+          "page": 43,
+          "url": "https://ahuda.ap.gov.in/pdf/2019/10/G.O.Ms_.No_.275-Dt.18-07-2017-Layout-Rules-2017.pdf#page=43",
+          "semantic_similarity": 0.5671,
+          "extraction": "pdf_text"
+        },
+        {
+          "file": "AP_Building_Rules_Consolidated_to_2020.pdf",
+          "page": 98,
+          "url": "https://www.amrut.mohua.gov.in/uploads/reform/ulb/AP-Building-Rules-2017-GOMsNo119pdf.pdf#page=98",
+          "semantic_similarity": 0.50635,
+          "extraction": "pdf_text"
+        },
+        {
+          "file": "Wetlands_Implementation_Guidelines_2020.pdf",
+          "page": 11,
+          "url": "https://moef.gov.in/uploads/2020/01/final-version-and-printed-wetland-guidelines-rules-2017-03.01.20.pdf#page=11",
+          "semantic_similarity": 0.42006,
+          "extraction": "pdf_text"
+        },
+        {
+          "file": "Wetlands_NPCA_Guidelines_2024.pdf",
+          "page": 18,
+          "url": "https://moef.gov.in/uploads/2024/04/NPCA-guidelines-2024-Wetlands.pdf#page=18",
+          "semantic_similarity": 0.44587,
+          "extraction": "pdf_text"
+        }
+      ]
+    },
+    {
+      "question": "What activities are prohibited in notified wetlands under Rule 4?",
+      "retrieval": [
+        {
+          "file": "Wetlands_Implementation_Guidelines_2020.pdf",
+          "page": 14,
+          "url": "https://moef.gov.in/uploads/2020/01/final-version-and-printed-wetland-guidelines-rules-2017-03.01.20.pdf#page=14",
+          "semantic_similarity": 0.80995,
+          "extraction": "pdf_text"
+        },
+        {
+          "file": "Wetlands_Implementation_Guidelines_2020.pdf",
+          "page": 2,
+          "url": "https://moef.gov.in/uploads/2020/01/final-version-and-printed-wetland-guidelines-rules-2017-03.01.20.pdf#page=2",
+          "semantic_similarity": 0.73815,
+          "extraction": "pdf_text"
+        },
+        {
+          "file": "Wetlands_NPCA_Guidelines_2024.pdf",
+          "page": 71,
+          "url": "https://moef.gov.in/uploads/2024/04/NPCA-guidelines-2024-Wetlands.pdf#page=71",
+          "semantic_similarity": 0.72609,
+          "extraction": "pdf_text"
+        },
+        {
+          "file": "Wetlands_NPCA_Guidelines_2024.pdf",
+          "page": 59,
+          "url": "https://moef.gov.in/uploads/2024/04/NPCA-guidelines-2024-Wetlands.pdf#page=59",
+          "semantic_similarity": 0.70668,
+          "extraction": "pdf_text"
+        },
+        {
+          "file": "Wetlands_Rules_2017.pdf",
+          "page": 11,
+          "url": "https://moef.gov.in/uploads/2019/09/Wetlands2017.pdf#page=11",
+          "semantic_similarity": 0.68727,
+          "extraction": "pdf_text"
+        }
+      ]
+    },
+    {
+      "question": "What process and authority control changes in land use and master planning in APCRDA?",
+      "retrieval": [
+        {
+          "file": "AP_Land_Development_GO275_2017.pdf",
+          "page": 21,
+          "url": "https://ahuda.ap.gov.in/pdf/2019/10/G.O.Ms_.No_.275-Dt.18-07-2017-Layout-Rules-2017.pdf#page=21",
+          "semantic_similarity": 0.63029,
+          "extraction": "pdf_text"
+        },
+        {
+          "file": "APCRDA_Applicability_GO94_2018.pdf",
+          "page": 1,
+          "url": "https://crda.ap.gov.in/APCRDADOCS/GOSACTSRULES/Rules/01~16372018MAUD_MS94.PDF#page=1",
+          "semantic_similarity": 0.65583,
+          "extraction": "pdf_text"
+        },
+        {
+          "file": "AP_Master_Plan_Preparation_GO66_2023.pdf",
+          "page": 7,
+          "url": "https://dtcp.ap.gov.in/admin/upload_files/gos_circular/Sep2024/13Sep2024/cmwUfBJx.pdf#page=7",
+          "semantic_similarity": 0.62293,
+          "extraction": "ocr_unverified"
+        },
+        {
+          "file": "AP_Building_Rules_Consolidated_to_2020.pdf",
+          "page": 40,
+          "url": "https://www.amrut.mohua.gov.in/uploads/reform/ulb/AP-Building-Rules-2017-GOMsNo119pdf.pdf#page=40",
+          "semantic_similarity": 0.56601,
+          "extraction": "pdf_text"
+        },
+        {
+          "file": "APCRDA_Applicability_GO94_2018.pdf",
+          "page": 2,
+          "url": "https://crda.ap.gov.in/APCRDADOCS/GOSACTSRULES/Rules/01~16372018MAUD_MS94.PDF#page=2",
+          "semantic_similarity": 0.72786,
+          "extraction": "pdf_text"
+        }
+      ]
+    },
+    {
+      "question": "What is the general requirement for minimum access road width and layout approval?",
+      "retrieval": [
+        {
+          "file": "AP_Land_Development_GO275_2017.pdf",
+          "page": 33,
+          "url": "https://ahuda.ap.gov.in/pdf/2019/10/G.O.Ms_.No_.275-Dt.18-07-2017-Layout-Rules-2017.pdf#page=33",
+          "semantic_similarity": 0.67961,
+          "extraction": "pdf_text"
+        },
+        {
+          "file": "AP_Land_Development_GO275_2017.pdf",
+          "page": 34,
+          "url": "https://ahuda.ap.gov.in/pdf/2019/10/G.O.Ms_.No_.275-Dt.18-07-2017-Layout-Rules-2017.pdf#page=34",
+          "semantic_similarity": 0.677,
+          "extraction": "pdf_text"
+        },
+        {
+          "file": "AP_Building_Rules_Amendment_GO114_2025.pdf",
+          "page": 6,
+          "url": "https://dtcp.ap.gov.in/admin/upload_files/gos_circular/Jul2025/11Jul2025/UgNA98dk.pdf#page=6",
+          "semantic_similarity": 0.65076,
+          "extraction": "pdf_text"
+        },
+        {
+          "file": "AP_Building_Rules_Consolidated_to_2020.pdf",
+          "page": 47,
+          "url": "https://www.amrut.mohua.gov.in/uploads/reform/ulb/AP-Building-Rules-2017-GOMsNo119pdf.pdf#page=47",
+          "semantic_similarity": 0.54797,
+          "extraction": "pdf_text"
+        },
+        {
+          "file": "AP_Building_Rules_Amendment_GO4_2025.pdf",
+          "page": 7,
+          "url": "https://crda.ap.gov.in/APCRDADOCS/GOSACTSRULES/Rules/01~15422025MAUD_35090_MS4.pdf#page=7",
+          "semantic_similarity": 0.66055,
+          "extraction": "ocr_unverified"
+        }
+      ]
+    }
+  ],
+  "point_test": {
+    "longitude": 80.62,
+    "latitude": 16.51,
+    "grid_crs": "EPSG:32644",
+    "measurements": {
+      "distance_any_water_osm": 0.0,
+      "distance_builtup": 0.0,
+      "distance_canals": 0.0,
+      "distance_rivers": 1350.0,
+      "distance_roads": 60.0,
+      "distance_water_2015": 394.588,
+      "distance_water_osm": 0.0,
+      "elevation": 24.0,
+      "lulc_2025": 4.0,
+      "slope": 1.068,
+      "water_mask_osm": 1.0,
+      "mapped_water": 1.0,
+      "remote_road_review": 0.0,
+      "screening_flags": 3.0,
+      "steep_slope_review": 0.0,
+      "water_proximity_review": 1.0
+    },
+    "warning": "Demo proxy measures only; 30 m data are not official FTL, road right-of-way, notified wetland or legal parcel boundaries."
+  },
+  "note": "Functional smoke tests, not answer-accuracy or legal-validation benchmark."
+}

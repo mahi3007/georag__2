@@ -1,0 +1,12 @@
+file,rows,columns,crs,pixel_size_m,nodata,valid_pixels,valid_percent,min,max,mean,units,source
+elevation.tif,1200,1000,EPSG:32644,30,-9999.0,1200000,100.0,-9.0,461.0,46.24714,m,"SRTM 1 arc-second N16E080, AWS Terrain Tiles"
+slope.tif,1200,1000,EPSG:32644,30,-9999.0,1200000,100.0,0.0,63.38267,3.7049,degree,Derived from elevation.tif
+lulc_2015.tif,1200,1000,EPSG:32644,30,255,1200000,100.0,1.0,7.0,2.97046,class,"GLC_FCS30D 2015, Stanford Natural Capital Alliance COG"
+lulc_2020.tif,1200,1000,EPSG:32644,30,255,1200000,100.0,1.0,7.0,2.98356,class,"GLC_FCS30D 2020, Stanford Natural Capital Alliance COG"
+lulc_2025.tif,1200,1000,EPSG:32644,30,255,1200000,100.0,1.0,7.0,3.08865,class,"Esri / Impact Observatory Sentinel-2 10m annual 2025, ArcGIS ImageServer"
+distance_builtup.tif,1200,1000,EPSG:32644,30,-9999.0,1200000,100.0,0.0,3525.47876,380.81311,m,GLC_FCS30D 2015
+distance_water.tif,1200,1000,EPSG:32644,30,-9999.0,1200000,100.0,0.0,8919.6416,1725.53442,m,GLC_FCS30D 2015
+distance_roads.tif,1200,1000,EPSG:32644,30,-9999.0,1200000,100.0,0.0,2952.37183,280.77136,m,OpenStreetMap contributors via OpenFreeMap Planet 20261214_190122_pt vector tiles
+distance_rivers.tif,1200,1000,EPSG:32644,30,-9999.0,1200000,100.0,0.0,14009.10059,3630.81909,m,OpenStreetMap contributors via OpenFreeMap Planet 20261214_190122_pt vector tiles
+population_density.tif,1200,1000,EPSG:32644,30,-9999.0,1200000,100.0,8.45275,35119.87891,1704.14282,people/km2,WorldPop 2015 India 30 arc-second aggregated population (DOI 10.5258/SOTON/WP00670)
+ndvi.tif,1200,1000,EPSG:32644,30,-9999.0,1200000,100.0,-0.34844,0.89365,0.48733,unitless,"USGS Landsat Collection 2 Level-2, WRS2 142/049"

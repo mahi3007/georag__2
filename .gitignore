@@ -9,6 +9,9 @@ venv/
 data/
 *.tif
 *.tiff
+drive-download-*.zip
+GeoRAG_Vijayawada.zip
+Factor_Maps.zip
 results/dataset/
 results/*/checkpoints/
 results/logs/
@@ -17,9 +20,17 @@ predictions/
 maps/
 tests/_tmp_e2e/
 
+# Secrets / environment files (never commit API keys)
+.env
+portal/.env
+!.env.example
+!portal/.env.example
+
 # Tooling / generated local state
 .freebuff/
 configs/*.json
+portal/data/
+*.pbf
 
 # OS
 .DS_Store

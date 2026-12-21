@@ -1,0 +1,8 @@
+source_pdf,pdf_page,subject,condition_in_dated_source,reference_distance_metres,required_evidence,not_automatically_enforced
+AP_Land_Development_GO275_2017.pdf,32,Water body bed / FTL,Development in water body bed or FTL is restricted,,Certified water body bed or FTL from Irrigation and Revenue,TRUE
+AP_Land_Development_GO275_2017.pdf,32,Major river,Outside local authority limits,100,Certified river boundary and local authority limits,TRUE
+AP_Land_Development_GO275_2017.pdf,32,Major river,Within local authority limits,50,Certified river boundary and local authority limits,TRUE
+AP_Land_Development_GO275_2017.pdf,32,Lake / tank / kunta / other than major river,Area 10 ha or more as stated under clause b(ii),30,Certified FTL and qualifying water body area and type,TRUE
+AP_Land_Development_GO275_2017.pdf,32,Lake / tank / kunta / shikam land,Area below 10 ha as stated under clause b(iii),9,Certified FTL and qualifying area,TRUE
+AP_Land_Development_GO275_2017.pdf,32,Canal / vagu / nala / storm drain,Width greater than 10 m,9,Defined and surveyed watercourse boundary and width,TRUE
+AP_Land_Development_GO275_2017.pdf,32,Canal / vagu / nala / storm drain,Width up to 10 m,2,Defined and surveyed watercourse boundary and width,TRUE

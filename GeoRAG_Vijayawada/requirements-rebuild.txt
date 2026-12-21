@@ -1,0 +1,5 @@
+-r requirements.txt
+PyMuPDF>=1.24,<2
+# build_index.py also requires Tesseract OCR executable on PATH.
+# build_gis.py additionally needs GDAL Python bindings, matching system GDAL,
+# SciPy, and the original source tiles and Factor_Maps files.

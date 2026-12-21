@@ -23,8 +23,8 @@ from .geo import RasterGrid
 # ---------------------------------------------------------------------------
 def pixel_area_km2(grid: RasterGrid) -> Tuple[float, str]:
     """Area of one pixel in km^2, plus a note on how authoritative it is."""
-    crs = str(grid.crs or "")
-    if grid.crs_is_projected() or any(k in crs for k in ("326", "327", "3857")):
+    crs = str(grid.crs or "").upper()
+    if grid.crs_is_projected() or any(k in crs for k in ("EPSG:326", "EPSG:327", "EPSG:3857")):
         px = grid.pixel_size
         py = grid.pixel_height
         return (px * py) / 1e6, "pixel size from a projected CRS (metres)"
@@ -34,7 +34,8 @@ def pixel_area_km2(grid: RasterGrid) -> Tuple[float, str]:
         g = Geod(ellps="WGS84")
         b = grid.bounds
         lon0, lat0 = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
-        dlon = abs(grid.transform[0])
+        # transform is stored in GDAL order: (x0, px_w, rot_x, y0, rot_y, px_h)
+        dlon = abs(grid.transform[1])
         dlat = abs(grid.transform[5])
         lons = [lon0, lon0 + dlon, lon0 + dlon, lon0]
         lats = [lat0, lat0, lat0 + dlat, lat0 + dlat]

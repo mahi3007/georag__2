@@ -1,4 +1,47 @@
-# GeoRAG — Advanced Transformer Models for LULC Classification
+# GeoRAG-X — Spatiotemporal Urban Land-Use Intelligence (Vijayawada)
+
+**Project:** GeoRAG-X — Unified Spatiotemporal Geospatial Reasoning Architecture for
+Evidence-Grounded and Regulation-Aware Urban Land-Use Intelligence
+**Study area:** Vijayawada, Andhra Pradesh, India · Landsat 30 m · 2015 / 2020 / 2025
+
+---
+
+## Live Portal & Project Status
+
+| Module | Directory | Status |
+|---|---|---|
+| **Web Portal & OGC WMS Service (Member 4)** | `portal/` | **Complete & Live** — FastAPI WMS 1.3.0 / 1.1.1 (27 local layers + verified ISRO Bhuvan / EOX / Terrestris WMS), 2015\|2025 swipe compare, grounded assessment synthesis, citation checker, JSON/print export, 10 SLD styles |
+| **Offline Regulatory RAG + Eval** | `GeoRAG_Vijayawada/` & `portal/eval_rag.py` | **Complete** — 20 AP/GoI PDFs (18 indexed, **2,091 chunks**), local ONNX `all-MiniLM-L6-v2` + FAISS + SQLite FTS5 hybrid search (**100% Hit@5, 0.9750 MRR@5** on 20-query benchmark) |
+| **GIS Factor Maps & Screening** | `Factor_Maps/`, `GeoRAG_Vijayawada/gis/` | **Complete** — 11 aligned 30 m `EPSG:32644` rasters (`1200×1000`, 1,080 km²), `vijayawada.gpkg` vectors, 4 binary proxy screening masks |
+| **Trained ML Hybrid Track (Track B)** | `results/*.zip` | **Complete** — `temporal_residual_hybrid`: **90.11% OA**, 88.88% Bal Acc, 0.8883 Macro F1, 0.8325 Kappa; `boosted_spatial_hybrid`: 86.90% OA + 13-row ablation |
+| **Transformer Pipeline (Track A)** | `src/`, `models/` | **Code complete, NOT trained** — Swin, MTS, DLA-LViT, Prithvi-EO 2.0 (missing raw Landsat stacks & `Training_Samples_Vijayawada_AOI.csv`) |
+
+### Run the Live Web Portal (Windows PowerShell)
+
+```powershell
+# 1. Extract Track B rasters, compute derived change maps & export SLDs (idempotent)
+python portal/prepare_layers.py
+
+# 2. Start WMS + GeoRAG-X Web Portal
+uvicorn server:app --app-dir portal --host 127.0.0.1 --port 8000
+# Open http://127.0.0.1:8000
+# Optional LLM env vars: GEMINI_API_KEY, OPENAI_API_KEY, or OLLAMA_URL
+
+# 3. Verify portal, WMS, security, Bhuvan proxy & RAG benchmark
+python portal/test_portal.py
+python portal/eval_rag.py
+```
+
+### Critical: 3 Distinct LULC Class-ID Schemas
+
+Do **not** mix palettes across tracks:
+- **Track B trained hybrid (`results/*.zip`, portal default):** `1=Built-up, 2=Vegetation, 3=Water, 4=Open Land, 255=NoData`
+- **Track A Transformers (`src/georag/config.py`):** `0=Background, 1=Water, 2=Urban, 3=Soil, 4=Vegetation, 255=NoData`
+- **Reference Factor/GIS (`Factor_Maps/`, `GeoRAG_Vijayawada/gis/rasters/`):** `1=Water, 2=Trees/Forest, 3=Cropland, 4=Built-up, 5=Grass/Shrub, 6=Wetland, 7=Bare Ground, 255=NoData`
+
+---
+
+## Track A Details — Advanced Transformer Models for LULC Classification
 
 **Project:** GeoRAG — AI-Powered Geospatial Decision Support System for Sustainable
 Land-Use and Urban Planning

@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GeoRAG-X — Vijayawada Land-Use Atlas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+          <polyline points="2 12 12 17 22 12"></polyline>
+          <polyline points="2 17 12 22 22 17"></polyline>
+        </svg>
+      </div>
+      <div class="brand-copy">
+        <h1 class="brand-title">GeoRAG-X</h1>
+        <div class="brand-sub">Vijayawada land-use change, GIS factors, and regulatory evidence</div>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <button class="ctrl-btn" id="btn-toggle-left" title="Toggle layer catalog ([)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline></svg>
+        <span>Layers</span>
+      </button>
+
+      <div class="year-group" role="group" aria-label="Analysis year">
+        <button class="year-btn" data-year="2015">2015 <span class="kbd">1</span></button>
+        <button class="year-btn" data-year="2020">2020 <span class="kbd">2</span></button>
+        <button class="year-btn active" data-year="2025">2025 <span class="kbd">3</span></button>
+      </div>
+
+      <button class="ctrl-btn" id="btn-swipe" title="Drag to compare two years (S)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="3" x2="12" y2="21"></line><polyline points="8 8 4 12 8 16"></polyline><polyline points="16 8 20 12 16 16"></polyline></svg>
+        <span>Compare</span>
+        <span class="kbd">S</span>
+      </button>
+
+      <button class="ctrl-btn" id="btn-reset-map" title="Reset view to Vijayawada (R)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"></circle><line x1="12" y1="2" x2="12" y2="5"></line><line x1="12" y1="19" x2="12" y2="22"></line><line x1="2" y1="12" x2="5" y2="12"></line><line x1="19" y1="12" x2="22" y2="12"></line></svg>
+        <span>Reset</span>
+      </button>
+
+      <button class="ctrl-btn" id="btn-toggle-right" title="Toggle inspector panel (])">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><line x1="15" y1="4" x2="15" y2="20"></line></svg>
+        <span>Inspector</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="workspace" id="workspace">
+    <aside class="drawer drawer-left" aria-label="WMS layer catalog">
+      <div class="drawer-head">
+        <h2 class="drawer-title">Layer catalog</h2>
+        <span class="drawer-count" id="active-layer-count">0 active</span>
+      </div>
+
+      <div class="drawer-tools">
+        <div class="search-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><line x1="20" y1="20" x2="16.2" y2="16.2"></line></svg>
+          <input type="text" class="search-input" id="layer-search" placeholder="Search layers" aria-label="Search layers" />
+          <span class="kbd search-kbd">/</span>
+        </div>
+        <div class="filter-row" role="group" aria-label="Filter layers">
+          <button class="chip-btn active" data-filter="all">All</button>
+          <button class="chip-btn" data-filter="active">Active</button>
+          <button class="chip-btn" data-filter="verified">Verified</button>
+          <button class="chip-btn" data-filter="multiyear">Multi-year</button>
+        </div>
+      </div>
+
+      <div class="drawer-scroll">
+        <div class="presets-block">
+          <div class="section-label">Quick views</div>
+          <div class="preset-grid">
+            <button class="preset-btn" data-preset="urban">Urban growth</button>
+            <button class="preset-btn" data-preset="water">Water and rules</button>
+            <button class="preset-btn" data-preset="terrain">Terrain and access</button>
+            <button class="preset-btn" data-preset="satellite">Satellite check</button>
+          </div>
+        </div>
+        <div id="layer-groups">
+          <div class="inspector-body" style="color:var(--ink-3);font-size:12px;">Loading verified WMS catalog</div>
+        </div>
+      </div>
+    </aside>
+
+    <section class="map-stage">
+      <div id="map"></div>
+
+      <div class="survey-bar" id="survey-bar">
+        <span id="cursor-coords">16.5100 N, 80.6400 E</span>
+        <span class="survey-hint">Click anywhere on the map to assess</span>
+      </div>
+
+      <div class="swipe-toolbar hidden" id="swipe-toolbar">
+        <label class="sr-only" for="swipe-mode">Compare mode</label>
+        <select class="swipe-select" id="swipe-mode">
+          <option value="ml_15_25">ML LULC: 2015 vs 2025</option>
+          <option value="ml_15_20">ML LULC: 2015 vs 2020</option>
+          <option value="ml_20_25">ML LULC: 2020 vs 2025</option>
+          <option value="s2_16_25">Sentinel-2: 2016 vs 2025</option>
+        </select>
+        <button class="icon-action" id="swipe-close" title="Close comparison">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"></line><line x1="18" y1="6" x2="6" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <div class="swipe-divider hidden" id="swipe-divider" role="slider" aria-label="Comparison divider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" tabindex="0">
+        <div class="swipe-handle">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 8 5 12 9 16"></polyline><polyline points="15 8 19 12 15 16"></polyline></svg>
+        </div>
+      </div>
+      <div class="swipe-pill left hidden" id="swipe-label-left">2015</div>
+      <div class="swipe-pill right hidden" id="swipe-label-right">2025</div>
+
+      <div class="status-toast hidden" id="loading-toast">
+        <div class="spinner"></div>
+        <span id="loading-text">Loading layers</span>
+      </div>
+
+      <div class="error-banner hidden" id="error-banner">
+        <span id="error-text"></span>
+        <button id="error-dismiss">Dismiss</button>
+      </div>
+
+      <div class="legend-drawer hidden" id="legend-box">
+        <div class="legend-heading">
+          <span>Active legends</span>
+        </div>
+        <div id="legend-items"></div>
+      </div>
+    </section>
+
+    <aside class="drawer drawer-right" aria-label="Location inspector">
+      <div class="tab-strip" role="tablist">
+        <button class="tab-btn active" data-tab="assess" role="tab">Assessment</button>
+        <button class="tab-btn" data-tab="info" role="tab">Layer info</button>
+        <button class="tab-btn" data-tab="stats" role="tab">Change stats</button>
+      </div>
+
+      <div class="drawer-scroll">
+        <div class="tab-pane active" id="tab-assess">
+          <div class="inspector-body" id="assess-body">
+            <div class="note-bar">
+              Model predictions and 30 m screening flags are academic prototype indicators, not legal zoning, certified FTL boundaries, or building approvals.
+            </div>
+
+            <div class="block">
+              <div class="block-head">
+                <h3 class="block-title">Inspect a location</h3>
+              </div>
+              <p style="margin:0 0 12px;font-size:12.5px;color:var(--ink-2);line-height:1.5;">
+                Select any coordinate inside the Vijayawada study box to retrieve land-use change (2015 to 2025), spatial factor distances, screening flags, and cited APCRDA or wetland rules.
+              </p>
+              <div class="section-label">Sample locations</div>
+              <div class="pin-strip">
+                <button class="pin-btn sample-pt" data-lat="16.51746" data-lon="80.56689">Krishna river</button>
+                <button class="pin-btn sample-pt" data-lat="16.51988" data-lon="80.60165">Urban core</button>
+                <button class="pin-btn sample-pt" data-lat="16.51800" data-lon="80.72832">Veg to built-up</button>
+              </div>
+            </div>
+
+            <div class="block" id="saved-pins-block" style="display:none;">
+              <div class="block-head">
+                <h3 class="block-title">Recent locations</h3>
+              </div>
+              <div class="pin-strip" id="saved-pins"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-pane" id="tab-info">
+          <div class="inspector-body" id="layer-info-content">
+            <div class="block">
+              <h3 class="block-title" style="margin:0 0 6px;">Layer metadata</h3>
+              <p style="margin:0;font-size:12.5px;color:var(--ink-2);">
+                Select the info button beside any layer to inspect its WMS endpoint, exact layer name, supported CRS, data date, verification status, and limitations.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-pane" id="tab-stats">
+          <div class="inspector-body" id="stats-content">
+            <div style="font-size:12px;color:var(--ink-3);">Loading benchmark statistics</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-left" id="footer-attr">Vijayawada AOI (16.39 to 16.71 N, 80.49 to 80.77 E)</div>
+    <div class="footer-keys">
+      <span class="key-hint"><span class="kbd">1</span><span class="kbd">2</span><span class="kbd">3</span> Year</span>
+      <span class="key-hint"><span class="kbd">S</span> Compare</span>
+      <span class="key-hint"><span class="kbd">/</span> Search</span>
+      <span class="key-hint"><span class="kbd">R</span> Reset</span>
+    </div>
+  </footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
