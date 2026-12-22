@@ -1,0 +1,8 @@
+{
+  "python.analysis.extraPaths": [
+    "./portal",
+    "./GeoRAG_X_Teammate_Handoff/01_Temporal_Hybrid",
+    "./GeoRAG_X_Teammate_Handoff/02_Transformer_Training",
+    "./GeoRAG_X_Teammate_Handoff/05_Prithvi_Training/run_code"
+  ]
+}

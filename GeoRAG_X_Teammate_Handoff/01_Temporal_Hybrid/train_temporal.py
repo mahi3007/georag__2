@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import rasterio
+import rasterio.transform
 from rasterio.warp import transform, reproject, Resampling
 from scipy.ndimage import uniform_filter
 from sklearn.metrics import confusion_matrix
@@ -122,8 +123,11 @@ def run(root, factors, output, reference):
     single,hybrid=predict(x[held],c[held])
     if "boosted_spatial_hybrid" not in old.columns:
         raise ValueError(f"Reference CSV is missing 'boosted_spatial_hybrid' column: {reference}")
-    preds={"previous_multiscale_hybrid":old["boosted_spatial_hybrid"].to_numpy()-1,
-           "temporal_stage_one":single,"temporal_residual_hybrid":hybrid}
+    preds = {
+        "previous_multiscale_hybrid": np.asarray(old["boosted_spatial_hybrid"], dtype=np.int64) - 1,
+        "temporal_stage_one": single,
+        "temporal_residual_hybrid": hybrid,
+    }
     table=pd.DataFrame({k:scores(y[held],v) for k,v in preds.items()},
                        index=["OA","Balanced accuracy","Macro F1","Kappa"]).T
     table.to_csv(output/"comparison.csv",index_label="model")

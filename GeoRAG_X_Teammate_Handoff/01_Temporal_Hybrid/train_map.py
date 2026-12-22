@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import rasterio
+import rasterio.transform
 import xgboost as xgb
 from rasterio.warp import Resampling, calculate_default_transform, reproject, transform
 from scipy.ndimage import convolve, uniform_filter
@@ -40,7 +41,8 @@ def patch_features(spectra, bands, valid):
 
 
 def read_grids(root):
-    grids, labels, context, profile = [], [], [], None
+    grids, labels, context = [], [], []
+    profile = None
     kernel = np.ones((3, 3), dtype=np.float32)
     kernel[1, 1] = 0
     for year in YEARS:
@@ -49,15 +51,16 @@ def read_grids(root):
                 raise ValueError(f"Unexpected index band descriptions for {year}: {source.descriptions}")
             if profile is None:
                 profile = source.profile
+            assert_profile = profile
             if (source.crs, source.transform, source.shape) != (
-                profile["crs"], profile["transform"], (profile["height"], profile["width"])
+                assert_profile["crs"], assert_profile["transform"], (assert_profile["height"], assert_profile["width"])
             ):
                 raise ValueError(f"Grid mismatch in indices raster for {year}")
             spectra = source.read(masked=True).astype(np.float32).filled(np.nan).transpose(1, 2, 0)
         valid = np.isfinite(spectra).all(axis=2) & (np.abs(spectra) <= 1.00001).all(axis=2)
         with rasterio.open(root / f"Vijayawada_Landsat_{year}.tif") as optical:
             if (optical.crs, optical.transform, optical.shape) != (
-                profile["crs"], profile["transform"], valid.shape
+                assert_profile["crs"], assert_profile["transform"], valid.shape
             ):
                 raise ValueError(f"Grid mismatch in Landsat raster for {year}")
             opt_desc = tuple((value or "").lower() for value in (optical.descriptions or ())[:6])
@@ -68,15 +71,18 @@ def read_grids(root):
         valid &= np.isfinite(bands).all(axis=-1)
         spectra[~valid] = np.nan
         with rasterio.open(root / f"Vijayawada_LandUse_Labels_{year}.tif") as source:
+            src_label = source.read(1)
+            if source.nodata is not None:
+                src_label = np.where(src_label == source.nodata, 0, src_label)
             label = np.zeros(valid.shape, np.uint8)
             reproject(
-                source.read(1),
+                src_label.astype(np.uint8),
                 label,
                 src_transform=source.transform,
                 src_crs=source.crs,
-                src_nodata=source.nodata,
-                dst_transform=profile["transform"],
-                dst_crs=profile["crs"],
+                src_nodata=0,
+                dst_transform=assert_profile["transform"],
+                dst_crs=assert_profile["crs"],
                 dst_nodata=0,
                 resampling=Resampling.nearest,
             )
@@ -89,6 +95,8 @@ def read_grids(root):
         grids.append(patch_features(spectra, bands, valid))
         labels.append(label)
         context.append(np.stack(contrast, axis=-1))
+    if profile is None:
+        raise RuntimeError("No input rasters were loaded")
     return np.stack(grids), np.stack(labels), np.stack(context), profile
 
 
@@ -222,7 +230,9 @@ def main():
         np.column_stack((np.asarray(YEARS)[year[test_rows]], row[test_rows], col[test_rows], test_y + 1)),
     ):
         raise ValueError("Held-out prediction coordinates or labels do not match reference CSV")
-    pred["previous_three_index_hybrid"] = old.custom_hybrid.to_numpy() - 1
+    if "custom_hybrid" not in old.columns:
+        raise ValueError(f"Reference CSV is missing 'custom_hybrid' column: {ref_path}")
+    pred["previous_three_index_hybrid"] = np.asarray(old["custom_hybrid"], dtype=np.int64) - 1
     metrics = {name: scores(test_y, values) for name, values in pred.items()}
     table = pd.DataFrame(metrics, index=["OA", "Balanced accuracy", "Macro F1", "Kappa"]).T
     table.to_csv(cfg.output / "final_model_results.csv", index_label="model")
