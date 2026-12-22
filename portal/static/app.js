@@ -940,6 +940,86 @@
         </tr>`).join("") : "";
 
       const dv = s.derived_validation || {};
+
+      // Transformer & Prithvi 20k held-out subset comparison
+      const tc = s.transformer_comparison;
+      const tcHtml = tc && tc.rows?.length ? `
+        <div class="block">
+          <div class="block-head">
+            <h3 class="block-title">Transformer &amp; Prithvi benchmark</h3>
+            <span class="meta-tag">${(tc.subset_pixels || 20000).toLocaleString()} px</span>
+          </div>
+          <p class="stat-note">${escapeHtml(tc.scope || "")}</p>
+          <div class="oa-bars">
+            ${tc.rows.map((r) => {
+              const oa = parseFloat(r.oa) * 100;
+              const isBest = r.model === "Temporal residual hybrid";
+              return `
+                <div class="oa-bar-row ${isBest ? "is-best" : ""}">
+                  <div class="oa-bar-meta">
+                    <span class="oa-bar-name">${escapeHtml(r.model)}</span>
+                    <span class="oa-bar-val">${oa.toFixed(2)}%</span>
+                  </div>
+                  <div class="bar-track"><div class="bar-fill" style="width:${oa.toFixed(2)}%;background-color:${isBest ? "var(--accent)" : "var(--ink-3)"};opacity:${isBest ? "1" : "0.55"};"></div></div>
+                </div>`;
+            }).join("")}
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead><tr><th>Model</th><th class="num">OA</th><th class="num">Bal.</th><th class="num">F1</th><th class="num">κ</th></tr></thead>
+              <tbody>
+                ${tc.rows.map((r) => `
+                  <tr class="${r.model === "Temporal residual hybrid" ? "highlight" : ""}">
+                    <td>${escapeHtml(r.model)}</td>
+                    <td class="num">${(parseFloat(r.oa) * 100).toFixed(2)}%</td>
+                    <td class="num">${(parseFloat(r.balanced_accuracy) * 100).toFixed(1)}%</td>
+                    <td class="num">${parseFloat(r.macro_f1).toFixed(4)}</td>
+                    <td class="num">${parseFloat(r.kappa).toFixed(4)}</td>
+                  </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>` : "";
+
+      // Agreement-based uncertainty analysis
+      const ue = s.uncertainty_evaluation;
+      const ueAgreePct = ue ? ue.agreement_rate * 100 : 0;
+      const ueDisagreePct = ue ? 100 - ueAgreePct : 0;
+      const ueHtml = ue ? `
+        <div class="block">
+          <div class="block-head">
+            <h3 class="block-title">Model-agreement uncertainty</h3>
+            <span class="meta-tag">${(ue.rows || 0).toLocaleString()} px</span>
+          </div>
+          <div class="split-bar" role="img" aria-label="Models agree on ${ueAgreePct.toFixed(1)} percent of held-out pixels">
+            <div class="split-agree" style="width:${ueAgreePct.toFixed(2)}%;"></div>
+            <div class="split-disagree" style="width:${ueDisagreePct.toFixed(2)}%;"></div>
+          </div>
+          <div class="kv-table" style="margin-top:8px;">
+            <div class="kv-k">Compared models</div><div class="kv-v">${escapeHtml((ue.matching_ids || []).join(" vs "))}</div>
+            <div class="kv-k">Agreement rate</div><div class="kv-v">${ueAgreePct.toFixed(2)}% (${(ue.groups?.agree?.n || 0).toLocaleString()} px)</div>
+            <div class="kv-k">Accuracy when agreeing</div><div class="kv-v">${((ue.groups?.agree?.reference_accuracy || 0) * 100).toFixed(2)}%</div>
+            <div class="kv-k">Disagreement pixels</div><div class="kv-v">${ueDisagreePct.toFixed(2)}% (${(ue.groups?.disagree?.n || 0).toLocaleString()} px)</div>
+            <div class="kv-k">Accuracy when disagreeing</div><div class="kv-v">${((ue.groups?.disagree?.reference_accuracy || 0) * 100).toFixed(2)}%</div>
+          </div>
+          <p class="stat-note" style="margin:8px 0 0;">${escapeHtml(ue.scope || "")}</p>
+        </div>` : "";
+
+      // Interactive built-up transition validation matrix
+      const ce = s.change_evaluation;
+      const cePeriods = ce?.periods ? Object.keys(ce.periods) : [];
+      const ceHtml = cePeriods.length ? `
+        <div class="block">
+          <div class="block-head">
+            <h3 class="block-title">Built-up change validation</h3>
+            <div class="filter-row" role="group" aria-label="Validation period" id="ce-period-btns">
+              ${cePeriods.map((p, idx) => `<button class="chip-btn ${idx === cePeriods.length - 1 ? "active" : ""}" data-period="${escapeHtml(p)}">${escapeHtml(p)}</button>`).join("")}
+            </div>
+          </div>
+          <div id="ce-period-body"></div>
+          <p class="stat-note" style="margin:8px 0 0;">${escapeHtml(ce.scope || "")}</p>
+        </div>` : "";
+
       $("stats-content").innerHTML = `
         <div class="block">
           <h3 class="block-title" style="margin:0 0 12px;">Land-cover area (km2, shared 30 m grid)</h3>
@@ -965,6 +1045,10 @@
           </table>
         </div>
 
+        ${tcHtml}
+        ${ueHtml}
+        ${ceHtml}
+
         ${re ? `
         <div class="block">
           <h3 class="block-title" style="margin:0 0 8px;">RAG retrieval (${re.benchmark_queries} queries, ${re.corpus_chunks} chunks)</h3>
@@ -974,6 +1058,58 @@
           </table>
         </div>` : ""}
       `;
+
+      // Wire interactive period switcher for built-up transition confusion matrix
+      if (cePeriods.length) {
+        const shortLabel = {
+          "stable non-built": "Non-built",
+          "built-up gain": "Gain",
+          "built-up loss": "Loss",
+          "stable built": "Built",
+        };
+        const renderPeriod = (periodKey) => {
+          const pd = ce.periods[periodKey];
+          if (!pd) return;
+          const order = pd.matrix_order || [];
+          const mat = pd.confusion || [];
+          const maxCell = Math.max(1, ...mat.flat());
+          const bodyEl = $("ce-period-body");
+          if (!bodyEl) return;
+          bodyEl.innerHTML = `
+            <div class="kv-table" style="margin-bottom:8px;">
+              <div class="kv-k">Common test pixels</div><div class="kv-v">${(pd.common_test_pixels || 0).toLocaleString()} px</div>
+              <div class="kv-k">Transition accuracy</div><div class="kv-v">${(pd.built_up_transition_accuracy * 100).toFixed(2)}%</div>
+              <div class="kv-k">Transition macro F1</div><div class="kv-v">${pd.built_up_transition_macro_f1.toFixed(4)}</div>
+            </div>
+            <div class="table-scroll">
+              <table class="cm-table">
+                <thead>
+                  <tr><th>Ref \\ Pred</th>${order.map((o) => `<th>${escapeHtml(shortLabel[o] || o)}</th>`).join("")}</tr>
+                </thead>
+                <tbody>
+                  ${mat.map((row, rIdx) => `
+                    <tr>
+                      <th>${escapeHtml(shortLabel[order[rIdx]] || order[rIdx] || "")}</th>
+                      ${row.map((val, cIdx) => {
+                        const alpha = Math.min(0.42, (Math.sqrt(val / maxCell)) * 0.42).toFixed(2);
+                        const bg = rIdx === cIdx
+                          ? `rgba(15, 92, 92, ${alpha})`
+                          : (val > 0 ? `rgba(140, 90, 8, ${(Math.min(0.26, Math.sqrt(val / maxCell) * 0.28)).toFixed(2)})` : "transparent");
+                        return `<td class="num ${rIdx === cIdx ? "diag" : ""}" style="background-color:${bg};">${val.toLocaleString()}</td>`;
+                      }).join("")}
+                    </tr>`).join("")}
+                </tbody>
+              </table>
+            </div>`;
+        };
+        renderPeriod(cePeriods[cePeriods.length - 1]);
+        document.querySelectorAll("#ce-period-btns .chip-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            document.querySelectorAll("#ce-period-btns .chip-btn").forEach((b) => b.classList.toggle("active", b === btn));
+            renderPeriod(btn.dataset.period);
+          });
+        });
+      }
     } catch (err) {
       $("stats-content").innerHTML = `<div class="note-bar">Could not load statistics: ${escapeHtml(err.message)}</div>`;
     }

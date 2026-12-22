@@ -86,8 +86,16 @@ def run() -> None:
     print(f"   OK Catalog: {len(cat['groups'])} groups, {len(cat['layers'])} layers")
 
     rs = client.get("/api/stats")
-    assert rs.status_code == 200 and len(rs.json()["comparison"]) >= 3
-    print("   OK Stats:", rs.json()["derived_validation"])
+    stats_body = rs.json()
+    assert rs.status_code == 200 and len(stats_body["comparison"]) >= 3
+    tc = stats_body["transformer_comparison"]
+    assert tc is not None and len(tc["rows"]) == 8
+    assert tc["rows"][0]["model"] == "Temporal residual hybrid"
+    ue = stats_body["uncertainty_evaluation"]
+    assert ue is not None and ue["rows"] == 298340
+    ce = stats_body["change_evaluation"]
+    assert ce is not None and set(ce["periods"].keys()) == {"2015-2020", "2020-2025", "2015-2025"}
+    print("   OK Stats:", stats_body["derived_validation"], "| transformer rows:", len(tc["rows"]), "| uncertainty rows:", ue["rows"])
 
     print("6. Testing /api/assess (ML + GIS + Screening + Offline RAG)...")
     ra = client.get("/api/assess?lat=16.51800&lon=80.72832&top_k=3")

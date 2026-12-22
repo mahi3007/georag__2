@@ -55,6 +55,8 @@ ML_DIR = PORTAL_DIR / "data" / "ml" / "temporal_residual_hybrid"
 RAG_SCRIPTS = ROOT / "GeoRAG_Vijayawada" / "scripts"
 GIS_DIR = ROOT / "GeoRAG_Vijayawada" / "gis"
 FACTOR_DIR = ROOT / "Factor_Maps"
+HANDOFF_DIR = ROOT / "GeoRAG_X_Teammate_Handoff"
+BENCHMARKS_DIR = PORTAL_DIR / "benchmarks"
 
 app = FastAPI(title="GeoRAG-X Vijayawada WMS & Assessment Portal", version="1.1.0")
 app.add_middleware(GZipMiddleware, minimum_size=500)
@@ -681,12 +683,17 @@ def api_stats():
         with open(p, "r", encoding="utf-8") as fh:
             return list(csv.DictReader(fh))
 
+    def read_json(p: Path) -> Optional[Dict[str, Any]]:
+        if not p.exists():
+            return None
+        return json.loads(p.read_text(encoding="utf-8"))
+
     val_path = PORTAL_DIR / "data" / "derived_validation.json"
-    derived = json.loads(val_path.read_text(encoding="utf-8")) if val_path.exists() else {}
+    derived = read_json(val_path) or {}
     rag_eval_path = PORTAL_DIR / "data" / "rag_eval_report.json"
     rag_eval_summary = None
     if rag_eval_path.exists():
-        raw_re = json.loads(rag_eval_path.read_text(encoding="utf-8"))
+        raw_re = read_json(rag_eval_path) or {}
         rag_eval_summary = {
             "corpus_chunks": raw_re.get("corpus_chunks"),
             "benchmark_queries": raw_re.get("benchmark_queries"),
@@ -699,6 +706,31 @@ def api_stats():
                 for k, v in raw_re.get("modes", {}).items()
             },
         }
+    def resolve_benchmark(*candidates: Path) -> Path:
+        for c in candidates:
+            if c.exists():
+                return c
+        return candidates[0]
+
+    transformer_rows = read_csv(
+        resolve_benchmark(
+            BENCHMARKS_DIR / "Transformer_Comparison.csv",
+            HANDOFF_DIR / "Transformer_Comparison.csv",
+        )
+    )
+    transformer_rows.sort(key=lambda r: float(r.get("oa", 0) or 0), reverse=True)
+    uncertainty_eval = read_json(
+        resolve_benchmark(
+            BENCHMARKS_DIR / "uncertainty_evaluation.json",
+            HANDOFF_DIR / "04_Portal_Demo" / "uncertainty_evaluation.json",
+        )
+    )
+    change_eval = read_json(
+        resolve_benchmark(
+            BENCHMARKS_DIR / "change_evaluation.json",
+            HANDOFF_DIR / "04_Portal_Demo" / "change_evaluation.json",
+        )
+    )
     return {
         "comparison": read_csv(PORTAL_DIR / "data" / "ml" / "comparison.csv"),
         "per_class": read_csv(ML_DIR / "per_class.csv"),
@@ -706,6 +738,13 @@ def api_stats():
         "transitions": read_csv(ML_DIR / "transition_areas.csv"),
         "derived_validation": derived.get("temporal_residual_hybrid", {}).get("validation", {}),
         "rag_eval": rag_eval_summary,
+        "transformer_comparison": {
+            "subset_pixels": 20000,
+            "scope": "Identical 20,000 patch-valid held-out pixels. Compact CPU configs for DLA-LViT, Swin, and MTS; frozen Prithvi-EO 2.0 300M backbone.",
+            "rows": transformer_rows,
+        } if transformer_rows else None,
+        "uncertainty_evaluation": uncertainty_eval,
+        "change_evaluation": change_eval,
     }
 
 
