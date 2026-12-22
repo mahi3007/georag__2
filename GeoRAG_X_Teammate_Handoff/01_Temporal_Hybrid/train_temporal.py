@@ -29,8 +29,14 @@ def temporal_features(grids, profile, factors):
     central = grids[..., :9]
     complete = np.isfinite(central).all(-1)
     # Mean of each-date valid observations and local class-independent image statistics.
-    den = complete.sum(0)[...,None]
-    average = np.divide(np.nansum(central,axis=0),den,out=np.full(central.shape[1:],np.nan,dtype=np.float32),where=den>0)
+    den = complete.sum(0)[..., None]
+    masked_central = np.where(complete[..., None], central, 0.0).astype(np.float32)
+    average = np.divide(
+        masked_central.sum(0),
+        den,
+        out=np.full(central.shape[1:], np.nan, dtype=np.float32),
+        where=den > 0,
+    )
     context = []
     for j in range(len(YEARS)):
         present = complete[j]
@@ -75,9 +81,11 @@ def run(root, factors, output, reference):
     pool=np.flatnonzero(np.isin(e%12,[0,1,2,3,4,5]))
     held=np.flatnonzero(np.isin(e%12,[7,8,9,10]))
     old=pd.read_csv(reference)
-    assert np.array_equal(old[["year","row","col","reference"]].to_numpy(),
-                          np.column_stack((np.asarray(YEARS)[yr[held]],row[held],col[held],y[held]+1)))
-    assert not set(groups[pool]) & set(groups[held])
+    if not np.array_equal(old[["year","row","col","reference"]].to_numpy(),
+                          np.column_stack((np.asarray(YEARS)[yr[held]],row[held],col[held],y[held]+1))):
+        raise ValueError("Held-out prediction coordinates or labels do not match reference CSV")
+    if set(groups[pool]) & set(groups[held]):
+        raise ValueError("Spatial leakage detected: training and held-out blocks overlap")
     fit=np.sort(np.random.default_rng(91).choice(pool,min(220000,len(pool)),replace=False))
     print(f"Training: {len(fit):,}; held-out: {len(held):,}",flush=True)
     oof=np.empty((len(fit),4),np.float32)
@@ -117,14 +125,17 @@ def run(root, factors, output, reference):
         v=valid[i]
         features=np.column_stack((grids[i][v],extra[i][v]))
         local=contrast[i][v]
+        if len(features) == 0:
+            continue
         chunks=[predict(features[j:j+32768],local[j:j+32768]) for j in range(0,len(features),32768)]
         subset=yr[held]==i
         for k,expected in enumerate((single,hybrid)):
             maps[k][i,v]=np.concatenate([part[k] for part in chunks])+1
-            assert np.array_equal(maps[k][i,row[held][subset],col[held][subset]],expected[subset]+1)
+            if not np.array_equal(maps[k][i,row[held][subset],col[held][subset]],expected[subset]+1):
+                raise ValueError(f"Dense map predictions mismatch held-out predictions for year {year}")
     for name,m,values in zip(("temporal_stage_one","temporal_residual_hybrid"),maps,(single,hybrid)):
         folder=output/name
-        folder.mkdir(exist_ok=True)
+        folder.mkdir(parents=True,exist_ok=True)
         for year,raster in zip(YEARS,m):
             write_map(folder/f"lulc_{year}.tif",raster,profile)
         changes(m,profile,folder)

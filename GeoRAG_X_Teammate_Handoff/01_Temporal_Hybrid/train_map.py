@@ -45,25 +45,41 @@ def read_grids(root):
     kernel[1, 1] = 0
     for year in YEARS:
         with rasterio.open(root / f"Vijayawada_Indices_{year}.tif") as source:
-            assert source.descriptions == ("NDVI", "NDBI", "NDWI")
+            if source.descriptions != ("NDVI", "NDBI", "NDWI"):
+                raise ValueError(f"Unexpected index band descriptions for {year}: {source.descriptions}")
             if profile is None:
                 profile = source.profile
-            assert (source.crs, source.transform, source.shape) == (
-                profile["crs"], profile["transform"], (profile["height"], profile["width"]))
-            spectra = source.read(masked=True).filled(np.nan).transpose(1, 2, 0)
+            if (source.crs, source.transform, source.shape) != (
+                profile["crs"], profile["transform"], (profile["height"], profile["width"])
+            ):
+                raise ValueError(f"Grid mismatch in indices raster for {year}")
+            spectra = source.read(masked=True).astype(np.float32).filled(np.nan).transpose(1, 2, 0)
         valid = np.isfinite(spectra).all(axis=2) & (np.abs(spectra) <= 1.00001).all(axis=2)
         with rasterio.open(root / f"Vijayawada_Landsat_{year}.tif") as optical:
-            assert (optical.crs, optical.transform, optical.shape) == (
-                profile["crs"], profile["transform"], valid.shape)
-            assert tuple(value.lower() for value in optical.descriptions[:6]) == ("blue", "green", "red", "nir", "swir1", "swir2")
-            bands = optical.read([1, 2, 3, 4, 5, 6], masked=True).filled(np.nan)
-            bands = bands.transpose(1, 2, 0).astype(np.float32)
+            if (optical.crs, optical.transform, optical.shape) != (
+                profile["crs"], profile["transform"], valid.shape
+            ):
+                raise ValueError(f"Grid mismatch in Landsat raster for {year}")
+            opt_desc = tuple((value or "").lower() for value in (optical.descriptions or ())[:6])
+            if opt_desc != ("blue", "green", "red", "nir", "swir1", "swir2"):
+                raise ValueError(f"Unexpected Landsat band descriptions for {year}: {optical.descriptions}")
+            bands = optical.read([1, 2, 3, 4, 5, 6], masked=True).astype(np.float32).filled(np.nan)
+            bands = bands.transpose(1, 2, 0)
         valid &= np.isfinite(bands).all(axis=-1)
         spectra[~valid] = np.nan
         with rasterio.open(root / f"Vijayawada_LandUse_Labels_{year}.tif") as source:
             label = np.zeros(valid.shape, np.uint8)
-            reproject(source.read(1), label, src_transform=source.transform, src_crs=source.crs,
-                      dst_transform=profile["transform"], dst_crs=profile["crs"], resampling=Resampling.nearest)
+            reproject(
+                source.read(1),
+                label,
+                src_transform=source.transform,
+                src_crs=source.crs,
+                src_nodata=source.nodata,
+                dst_transform=profile["transform"],
+                dst_crs=profile["crs"],
+                dst_nodata=0,
+                resampling=Resampling.nearest,
+            )
         count = convolve(valid.astype(np.float32), kernel, mode="constant")
         contrast = []
         for band in spectra.transpose(2, 0, 1):
@@ -154,7 +170,10 @@ def main():
     strip = east.reshape(rr.shape)[row, col] % 12
     train_rows = np.flatnonzero(np.isin(strip, [0, 1, 2, 3, 4, 5]))
     test_rows = np.flatnonzero(np.isin(strip, [7, 8, 9, 10]))
-    assert not set(block[train_rows]) & set(block[test_rows])
+    if len(train_rows) == 0 or len(test_rows) == 0:
+        raise ValueError(f"Empty spatial split: train={len(train_rows)}, test={len(test_rows)}")
+    if set(block[train_rows]) & set(block[test_rows]):
+        raise ValueError("Spatial leakage detected: train and test blocks overlap")
     rng = np.random.default_rng(42)
     cap = min(150000, len(train_rows))
     fit = np.sort(rng.choice(train_rows, size=cap, replace=False))
@@ -184,7 +203,8 @@ def main():
         s = slice(start, start + 32768)
         dense_logits = stage_model.forward(scaler.transform(dense_features[s]).astype(np.float32), first)[0]
         dense_output.append(predict(dense_features[s], dense_context[s], dense_logits))
-    maps[valid] = np.concatenate(dense_output) + 1
+    if dense_output:
+        maps[valid] = np.concatenate(dense_output) + 1
     print("Custom hybrid fitted and dense inference finished", flush=True)
     baseline = xgb.XGBClassifier(n_estimators=170, max_depth=5, n_jobs=4, random_state=42)
     baseline.fit(x[fit], y[fit], sample_weight=compute_sample_weight("balanced", y[fit]))
@@ -192,8 +212,11 @@ def main():
             "custom_hybrid": hybrid}
     test_y = y[test_rows]
     old = pd.read_csv(cfg.reference if cfg.reference else "outputs/fresh_member2/results/held_out_predictions.csv")
-    assert np.array_equal(old[["year", "row", "col", "reference"]].to_numpy(),
-                          np.column_stack((np.asarray(YEARS)[year[test_rows]], row[test_rows], col[test_rows], test_y + 1)))
+    if not np.array_equal(
+        old[["year", "row", "col", "reference"]].to_numpy(),
+        np.column_stack((np.asarray(YEARS)[year[test_rows]], row[test_rows], col[test_rows], test_y + 1)),
+    ):
+        raise ValueError("Held-out prediction coordinates or labels do not match reference CSV")
     pred["previous_three_index_hybrid"] = old.custom_hybrid.to_numpy() - 1
     metrics = {name: scores(test_y, values) for name, values in pred.items()}
     table = pd.DataFrame(metrics, index=["OA", "Balanced accuracy", "Macro F1", "Kappa"]).T
@@ -211,7 +234,7 @@ def main():
     np.savez(cfg.output / "stage_two.npz", *second, mean=second_scale.mean_, scale=second_scale.scale_)
     summary = dict(train_rows=len(fit), test_rows=len(test_rows), training_blocks=len(np.unique(block[fit])),
                    test_blocks=len(np.unique(block[test_rows])), map_valid_pixels=dict(zip(YEARS, valid.sum(axis=(1,2)).tolist())))
-    (cfg.output / "run_summary.json").write_text(json.dumps(summary, indent=2))
+    (cfg.output / "run_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     print(table.to_string(), flush=True)
 
 

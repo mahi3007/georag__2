@@ -41,7 +41,6 @@ from llm_engine import synthesize_assessment
 from wms_catalog import (
     ALL_PROXY_HOSTS,
     FACTOR_LULC_COLORS,
-    GROUPS,
     LOCAL_LAYERS,
     STUDY_BBOX_4326,
     TRACK_B_COLORS,
