@@ -1,0 +1,7 @@
+comparison,metric,lower_95,upper_95
+previous_three_index_hybrid,overall_accuracy,0.07384917118369981,0.09886782304644517
+previous_three_index_hybrid,balanced_accuracy,0.05380952086263918,0.07999252391163696
+previous_three_index_hybrid,macro_f1,0.07825798802219265,0.1122780958840601
+same_feature_xgboost,overall_accuracy,-0.0022003103970717392,-0.00026302392849747176
+same_feature_xgboost,balanced_accuracy,0.002427531255508736,0.005644890395674994
+same_feature_xgboost,macro_f1,-0.0017384802261611793,0.00019188324713393932

@@ -1,0 +1,19 @@
+{
+  "scope": "Agreement-based uncertainty analysis on reused held-out benchmark. Agreement is not calibrated site probability.",
+  "matching_ids": [
+    "boosted_spatial_hybrid",
+    "custom_hybrid"
+  ],
+  "rows": 298340,
+  "agreement_rate": 0.9293993430314407,
+  "groups": {
+    "agree": {
+      "n": 277277,
+      "reference_accuracy": 0.8873328837227754
+    },
+    "disagree": {
+      "n": 21063,
+      "reference_accuracy": 0.6277833167165171
+    }
+  }
+}

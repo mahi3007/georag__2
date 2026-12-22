@@ -1,0 +1,32 @@
+{
+  "prithvi_embeddings_only": {
+    "oa": 0.7812,
+    "balanced_accuracy": 0.7129184479711443,
+    "macro_f1": 0.7292802638174208,
+    "kappa": 0.6033796656760675
+  },
+  "spectral_temporal_only": {
+    "oa": 0.8798,
+    "balanced_accuracy": 0.8622632313010937,
+    "macro_f1": 0.8644284141416467,
+    "kappa": 0.7939146272740935
+  },
+  "prithvi_spectral_temporal_hybrid": {
+    "oa": 0.88535,
+    "balanced_accuracy": 0.8660169677707572,
+    "macro_f1": 0.8691651908417988,
+    "kappa": 0.8022990405744015
+  },
+  "previous_frozen_prithvi_head": {
+    "oa": 0.77625,
+    "balanced_accuracy": 0.7172046420376978,
+    "macro_f1": 0.7207146209128871,
+    "kappa": 0.5924359908656116
+  },
+  "temporal_hybrid_same_pixels": {
+    "oa": 0.90235,
+    "balanced_accuracy": 0.8901172558344401,
+    "macro_f1": 0.8880981076931784,
+    "kappa": 0.8329560653624869
+  }
+}

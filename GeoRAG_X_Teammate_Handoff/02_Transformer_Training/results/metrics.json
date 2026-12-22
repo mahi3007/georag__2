@@ -1,0 +1,57 @@
+{
+  "results": {
+    "dla_lvit_compact": {
+      "oa": 0.84845,
+      "balanced_accuracy": 0.8408550198748278,
+      "macro_f1": 0.8242810062300854,
+      "kappa": 0.7400807735655819
+    },
+    "temporal_hybrid_on_same_pixels": {
+      "oa": 0.90235,
+      "balanced_accuracy": 0.8901172558344401,
+      "macro_f1": 0.8880981076931784,
+      "kappa": 0.8329560653624869
+    }
+  },
+  "validation": [
+    {
+      "epoch": 1,
+      "oa": 0.8604,
+      "balanced_accuracy": 0.7729212707906294,
+      "macro_f1": 0.7362407958858666,
+      "kappa": 0.7307527774316824
+    },
+    {
+      "epoch": 2,
+      "oa": 0.881,
+      "balanced_accuracy": 0.8047164795943584,
+      "macro_f1": 0.7834663889734503,
+      "kappa": 0.7718373512456224
+    },
+    {
+      "epoch": 3,
+      "oa": 0.8538,
+      "balanced_accuracy": 0.781038593421569,
+      "macro_f1": 0.7622562259439571,
+      "kappa": 0.7275189734018261
+    },
+    {
+      "epoch": 4,
+      "oa": 0.8928,
+      "balanced_accuracy": 0.8235821513756689,
+      "macro_f1": 0.7991653867330991,
+      "kappa": 0.793760723191876
+    },
+    {
+      "epoch": 5,
+      "oa": 0.8804,
+      "balanced_accuracy": 0.8104243888282677,
+      "macro_f1": 0.7906683412956673,
+      "kappa": 0.7739366156073404
+    }
+  ],
+  "best_epoch": 4,
+  "train_samples": 16000,
+  "validation_samples": 5000,
+  "test_samples": 20000
+}

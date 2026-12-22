@@ -17,8 +17,8 @@ import json
 import sys
 import threading
 import time
-import xml.etree.ElementTree as ET
 from collections import OrderedDict
+from contextlib import asynccontextmanager
 from io import BytesIO
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -58,7 +58,32 @@ FACTOR_DIR = ROOT / "Factor_Maps"
 HANDOFF_DIR = ROOT / "GeoRAG_X_Teammate_Handoff"
 BENCHMARKS_DIR = PORTAL_DIR / "benchmarks"
 
-app = FastAPI(title="GeoRAG-X Vijayawada WMS & Assessment Portal", version="1.1.0")
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    for name in ("georag:lulc_2015", "georag:lulc_2020", "georag:lulc_2025", "georag:urban_expansion_2015_2025"):
+        info = LOCAL_LAYERS.get(name)
+        if info and Path(info["path"]).exists():
+            try:
+                _load_raster_cached(info["path"])
+            except Exception:
+                pass
+    try:
+        yield
+    finally:
+        for loop_id, client in list(_PROXY_CLIENTS.items()):
+            _PROXY_CLIENTS.pop(loop_id, None)
+            if not client.is_closed:
+                try:
+                    await client.aclose()
+                except Exception:
+                    pass
+
+
+app = FastAPI(
+    title="GeoRAG-X Vijayawada WMS & Assessment Portal",
+    version="1.1.0",
+    lifespan=_lifespan,
+)
 app.add_middleware(GZipMiddleware, minimum_size=500)
 app.add_middleware(
     CORSMiddleware,
@@ -150,27 +175,6 @@ def _get_proxy_client() -> httpx.AsyncClient:
     return client
 
 
-@app.on_event("startup")
-def _prewarm_default_layers() -> None:
-    for name in ("georag:lulc_2015", "georag:lulc_2020", "georag:lulc_2025", "georag:urban_expansion_2015_2025"):
-        info = LOCAL_LAYERS.get(name)
-        if info and Path(info["path"]).exists():
-            try:
-                _load_raster_cached(info["path"])
-            except Exception:
-                pass
-
-
-@app.on_event("shutdown")
-async def _close_proxy_client() -> None:
-    for loop_id, client in list(_PROXY_CLIENTS.items()):
-        _PROXY_CLIENTS.pop(loop_id, None)
-        if not client.is_closed:
-            try:
-                await client.aclose()
-            except Exception:
-                pass
-
 # Lazy-loaded offline RAG retriever (thread-safe; uses bundled ONNX MiniLM + FAISS + FTS5)
 _RETRIEVER = None
 _RETRIEVER_ERR: Optional[str] = None
@@ -221,15 +225,16 @@ def _colorize_array(arr: np.ndarray, nodata: Optional[float], style_def: Dict[st
             if mask.any():
                 rgba[mask] = _hex_to_rgba(hx, 255)
     elif mode == "bitmask":
-        # screening_flags.tif: 0 = no flag (light green tint or transparent), >0 colored by severity
-        rgba[valid & (arr == 0)] = (34, 197, 94, 40)
+        # screening_flags.tif: 0 = no flag (light green tint), >0 colored by severity
+        arr_i = np.where(valid, arr, 0).astype(np.int64)
+        rgba[valid & (arr_i == 0)] = (34, 197, 94, 40)
         for mask_cond, hx in [
-            (arr == 8, "#facc15"),
-            (arr == 4, "#fb923c"),
-            (arr == 2, "#38bdf8"),
-            ((arr & 1) == 1, "#2563eb"),
-            (arr >= 10, "#ef4444"),
-            ((arr > 0) & (arr != 8) & (arr != 4) & (arr != 2) & ((arr & 1) == 0) & (arr < 10), "#f97316"),
+            (arr_i == 8, "#facc15"),
+            (arr_i == 4, "#fb923c"),
+            (arr_i == 2, "#38bdf8"),
+            ((arr_i & 1) == 1, "#2563eb"),
+            (arr_i >= 10, "#ef4444"),
+            ((arr_i > 0) & (arr_i != 8) & (arr_i != 4) & (arr_i != 2) & ((arr_i & 1) == 0) & (arr_i < 10), "#f97316"),
         ]:
             m = valid & mask_cond
             if m.any():
@@ -401,8 +406,13 @@ def _render_legend_png(layer_name: str) -> bytes:
         for px in range(bar_x0, bar_x1 + 1):
             frac = (px - bar_x0) / max(bar_x1 - bar_x0, 1)
             val = xs[0] + frac * (xs[-1] - xs[0])
-            rgb = tuple(int(np.interp(val, xs, cs[:, c])) for c in range(3))
-            draw.line([(px, bar_y0), (px, bar_y1)], fill=rgb + (255,))
+            rgba_px = (
+                int(np.interp(val, xs, cs[:, 0])),
+                int(np.interp(val, xs, cs[:, 1])),
+                int(np.interp(val, xs, cs[:, 2])),
+                255,
+            )
+            draw.line([(px, bar_y0), (px, bar_y1)], fill=rgba_px)
         draw.rectangle([bar_x0, bar_y0, bar_x1, bar_y1], outline=(26, 28, 25, 48))
         draw.text((bar_x0, 37), str(stops[0][2]), fill=(74, 78, 71, 255), font=font)
         last_lbl = str(stops[-1][2])
@@ -494,7 +504,7 @@ def wms_endpoint(request: Request):
         xmin, ymin, xmax, ymax = _parse_bbox(params.get("BBOX", ""), crs, version)
         transparent = params.get("TRANSPARENT", "TRUE").upper() != "FALSE"
 
-        cache_key = (layer_name, crs, width, height, round(xmin, 3), round(ymin, 3), round(xmax, 3), round(ymax, 3), transparent)
+        cache_key = (layer_name, crs, width, height, round(xmin, 6), round(ymin, 6), round(xmax, 6), round(ymax, 6), transparent)
         with _TILE_LOCK:
             cached_png = _TILE_CACHE.get(cache_key)
             if cached_png is not None:
@@ -520,7 +530,7 @@ def wms_endpoint(request: Request):
         nodata = meta["nodata"]
         src_dtype = meta["dtype"]
         if np.issubdtype(np.dtype(src_dtype), np.integer):
-            dst_nodata = 255 if nodata is None else nodata
+            dst_nodata = 255 if nodata is None else int(nodata)
             dst_arr = np.full((height, width), dst_nodata, dtype=src_dtype)
             resamp = Resampling.nearest
         else:
@@ -567,8 +577,8 @@ def wms_endpoint(request: Request):
         info = LOCAL_LAYERS.get(layer_name)
         if not info:
             raise HTTPException(404, f"Unknown layer: {layer_name}")
-        crs = params.get("CRS") or params.get("SRS") or "EPSG:3857"
-        if crs.upper() == "EPSG:900913":
+        crs = (params.get("CRS") or params.get("SRS") or "EPSG:3857").upper()
+        if crs == "EPSG:900913":
             crs = "EPSG:3857"
         try:
             width = max(int(params.get("WIDTH", "256")), 1)
@@ -614,11 +624,17 @@ def wms_endpoint(request: Request):
 async def proxy_wms(request: Request, target: str = Query(..., description="Base URL of verified external WMS")):
     """Strict allowlisted proxy with persistent connection pooling + TTL LRU cache."""
     parsed = urlparse(target)
-    if parsed.scheme not in ("http", "https") or parsed.hostname not in ALL_PROXY_HOSTS:
+    if (
+        parsed.scheme not in ("http", "https")
+        or parsed.hostname not in ALL_PROXY_HOSTS
+        or parsed.username is not None
+        or parsed.password is not None
+    ):
         raise HTTPException(403, f"Host not in verified WMS allowlist: {parsed.hostname}")
 
     fwd_params = sorted((k, v) for k, v in request.query_params.items() if k != "target")
-    url = f"{target}?{urlencode(fwd_params)}" if fwd_params else target
+    sep = "&" if "?" in target else "?"
+    url = f"{target}{sep}{urlencode(fwd_params)}" if fwd_params else target
     now = time.monotonic()
 
     hit = _PROXY_CACHE.get(url)
@@ -680,8 +696,14 @@ def api_stats():
     def read_csv(p: Path) -> List[Dict[str, str]]:
         if not p.exists():
             return []
-        with open(p, "r", encoding="utf-8") as fh:
+        with open(p, "r", encoding="utf-8-sig") as fh:
             return list(csv.DictReader(fh))
+
+    def _safe_float(val: Any) -> float:
+        try:
+            return float(val)
+        except (TypeError, ValueError):
+            return 0.0
 
     def read_json(p: Path) -> Optional[Dict[str, Any]]:
         if not p.exists():
@@ -718,7 +740,7 @@ def api_stats():
             HANDOFF_DIR / "Transformer_Comparison.csv",
         )
     )
-    transformer_rows.sort(key=lambda r: float(r.get("oa", 0) or 0), reverse=True)
+    transformer_rows.sort(key=lambda r: _safe_float(r.get("oa")), reverse=True)
     uncertainty_eval = read_json(
         resolve_benchmark(
             BENCHMARKS_DIR / "uncertainty_evaluation.json",
@@ -805,8 +827,8 @@ def api_assess(
 
     ref_lulc_val = _sample_raster_lonlat(GIS_DIR / "rasters" / "lulc_2025.tif", lon, lat)
     ref_lulc_id = int(round(ref_lulc_val)) if ref_lulc_val is not None else None
-    raw_ref_name = FACTOR_LULC_COLORS.get(ref_lulc_id, (None, "Outside / NoData"))[1] if ref_lulc_id else "Outside / NoData"
-    ref_lulc_name = raw_ref_name.split(" ", 1)[1] if ref_lulc_id and " " in raw_ref_name else raw_ref_name
+    raw_ref_name = FACTOR_LULC_COLORS.get(ref_lulc_id, (None, "Outside / NoData"))[1] if ref_lulc_id is not None else "Outside / NoData"
+    ref_lulc_name = raw_ref_name.split(" ", 1)[1] if ref_lulc_id is not None and " " in raw_ref_name else raw_ref_name
 
     # 3. Constraint screening flags
     def _flag(name: str) -> Optional[bool]:
@@ -858,7 +880,7 @@ def api_assess(
                     "url": h["url"],
                     "score": h.get("score"),
                     "semantic_similarity": h.get("semantic_similarity"),
-                    "text": h["text"][:480],
+                    "text": str(h.get("text") or "")[:480],
                 })
         except Exception as exc:
             rag_status = f"error: {type(exc).__name__}: {exc}"

@@ -1,0 +1,116 @@
+{
+  "scope": "Common georeferenced held-out pixels against existing project reference labels",
+  "periods": {
+    "2015-2020": {
+      "common_test_pixels": 105705,
+      "built_up_transition_accuracy": 0.8559292370275767,
+      "built_up_transition_macro_f1": 0.5789461156464999,
+      "matrix_order": [
+        "stable non-built",
+        "built-up gain",
+        "built-up loss",
+        "stable built"
+      ],
+      "confusion": [
+        [
+          66376,
+          3636,
+          3016,
+          1567
+        ],
+        [
+          1600,
+          3062,
+          172,
+          1005
+        ],
+        [
+          574,
+          111,
+          263,
+          180
+        ],
+        [
+          886,
+          1944,
+          538,
+          20775
+        ]
+      ]
+    },
+    "2020-2025": {
+      "common_test_pixels": 76957,
+      "built_up_transition_accuracy": 0.8155593383317957,
+      "built_up_transition_macro_f1": 0.5530332481659495,
+      "matrix_order": [
+        "stable non-built",
+        "built-up gain",
+        "built-up loss",
+        "stable built"
+      ],
+      "confusion": [
+        [
+          51926,
+          4995,
+          2385,
+          1501
+        ],
+        [
+          1548,
+          2627,
+          111,
+          513
+        ],
+        [
+          331,
+          58,
+          353,
+          179
+        ],
+        [
+          792,
+          1005,
+          776,
+          7857
+        ]
+      ]
+    },
+    "2015-2025": {
+      "common_test_pixels": 77673,
+      "built_up_transition_accuracy": 0.8066895832528678,
+      "built_up_transition_macro_f1": 0.5617103223598954,
+      "matrix_order": [
+        "stable non-built",
+        "built-up gain",
+        "built-up loss",
+        "stable built"
+      ],
+      "confusion": [
+        [
+          51877,
+          5395,
+          2734,
+          1188
+        ],
+        [
+          2214,
+          4392,
+          132,
+          631
+        ],
+        [
+          355,
+          66,
+          290,
+          106
+        ],
+        [
+          449,
+          1301,
+          444,
+          6099
+        ]
+      ]
+    }
+  }
+}

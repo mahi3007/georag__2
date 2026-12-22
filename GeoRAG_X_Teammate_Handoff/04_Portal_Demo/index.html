@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GeoRAG-X · Vijayawada land-use explorer</title>
+<style>
+:root{font-family:system-ui,sans-serif;color:#172e29;background:#eff3ed;line-height:1.5}*{box-sizing:border-box}body{max-width:1350px;margin:auto;padding:22px}header{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;border-bottom:1px solid #cad9cd;margin-bottom:18px}h1{margin:0;font-size:clamp(1.5rem,3vw,2.4rem)}header p{margin:6px 0 16px;color:#446059}main{display:grid;grid-template-columns:1.15fr 1fr;gap:18px;align-items:start}section{background:#fff;border:1px solid #d5e0d7;border-radius:15px;padding:17px}h2{margin:0 0 12px;font-size:1.3rem}h3{margin:18px 0 7px}label{display:flex;flex-direction:column;font-size:.87rem;font-weight:650}select,input,button{font:inherit;padding:7px;border:1px solid #b3c8bb;border-radius:7px;background:white;color:inherit}button{cursor:pointer;background:#174c3a;color:white;border-color:#174c3a}button:focus-visible,canvas:focus-visible{outline:2px solid #ca6416;outline-offset:3px}.controls{display:flex;gap:9px;flex-wrap:wrap;align-items:end;margin:12px 0}.map{width:100%;display:block;border:1px solid #c4d4c8;border-radius:10px;background:#d6e0d7;cursor:crosshair;touch-action:none}.legend{display:flex;gap:11px;flex-wrap:wrap;font-size:.8rem;margin-top:8px}.legend span{display:flex;gap:5px;align-items:center}.swatch{width:12px;height:12px;border-radius:3px}.muted{color:#486258;font-size:.87rem}.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:8px}.card{background:#edf4ef;padding:9px;border-radius:8px;font-size:.84rem}.card strong{display:block;font-size:1.06rem}.status{background:#fff2dc;border:1px solid #edd09d;border-radius:9px;padding:10px;margin:8px 0}a{color:#195b43}table{border-collapse:collapse;width:100%;font-size:.87rem}td,th{padding:5px;text-align:left;border-bottom:1px solid #e3eae4}.source{padding:8px 0;border-bottom:1px solid #e3eae4}.source p{margin:4px 0}.source:last-child{border:0}@media(max-width:840px){main{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>GeoRAG-X</h1><p>Vijayawada land-use explorer</p></header>
+<main>
+<section aria-label="Map and site selection">
+<h2>Select a study area</h2>
+<div class="controls">
+<label>Year<select id="year"><option>2025</option><option>2020</option><option>2015</option></select></label>
+<label>Map layer<select id="layer"><option value="lulc">Land use</option><option value="urban">Built-up</option><option value="ndvi">NDVI</option><option value="ndbi">NDBI</option><option value="ndwi">NDWI</option><option value="slope">Slope</option><option value="distance_water">Distance to mapped water</option><option value="distance_roads">Distance to mapped roads</option></select></label>
+<button id="example" type="button">Show example area</button>
+</div>
+<p class="muted">Drag a rectangle on the map. Use arrow keys on the focused map to choose an area without dragging.</p>
+<canvas id="map" class="map" tabindex="0" aria-label="Vijayawada map, arrow keys move the selection"></canvas>
+<div id="legend" class="legend"></div>
+<p class="muted" id="bounds"></p>
+</section>
+<section aria-label="Evidence and review">
+<h2>Site assessment</h2>
+<div class="controls">
+<label>Proposed use<select id="purpose"><option value="building">Building development</option><option value="subdivision">Layout or subdivision</option><option value="exploration">Land-use exploration</option></select></label>
+<label>Planning question <input id="question" maxlength="160" placeholder="Example: waterbody buffer"></label>
+<button type="button" id="ask">Retrieve evidence</button>
+</div>
+<div id="report" aria-live="polite"></div>
+</section>
+</main>
+<script src="data.js"></script><script src="retrieval.js"></script>
+<script src="portal.js"></script>
+</body></html>

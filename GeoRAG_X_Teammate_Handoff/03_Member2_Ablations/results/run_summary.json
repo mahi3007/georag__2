@@ -1,0 +1,11 @@
+{
+  "train_rows": 150000,
+  "test_rows": 298340,
+  "training_blocks": 181,
+  "test_blocks": 113,
+  "map_valid_pixels": {
+    "2015": 361732,
+    "2020": 344888,
+    "2025": 264229
+  }
+}

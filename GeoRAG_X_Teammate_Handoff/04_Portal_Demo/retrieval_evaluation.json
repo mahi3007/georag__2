@@ -1,0 +1,95 @@
+{
+  "scope": "Developer-authored retrieval fixtures, not independent evaluation",
+  "meanRecallAt4": 1,
+  "cases": [
+    {
+      "query": "Which jurisdiction and authority does the building rule cover?",
+      "expected": [
+        "AP119-1"
+      ],
+      "retrieved": [
+        "WET-3",
+        "AP119-1",
+        "AP94-2018",
+        "AP4-2025"
+      ],
+      "recallAt4": 1
+    },
+    {
+      "query": "Revenue Irrigation NOC documentation for sites abutting water",
+      "expected": [
+        "AP119-31"
+      ],
+      "retrieved": [
+        "AP119-31",
+        "AP119-106",
+        "WET-3",
+        "WET-4"
+      ],
+      "recallAt4": 1
+    },
+    {
+      "query": "Waterbody river full tank level buffer boundary",
+      "expected": [
+        "AP119-106"
+      ],
+      "retrieved": [
+        "AP119-106",
+        "WET-4",
+        "AP119-31"
+      ],
+      "recallAt4": 1
+    },
+    {
+      "query": "Current amendment AP building rules final notification",
+      "expected": [
+        "AP4-2025"
+      ],
+      "retrieved": [
+        "AP4-2025",
+        "AP94-2018",
+        "AP119-31",
+        "WET-3"
+      ],
+      "recallAt4": 1
+    },
+    {
+      "query": "Layout and subdivision rules in APCRDA",
+      "expected": [
+        "AP94-2018"
+      ],
+      "retrieved": [
+        "AP94-2018",
+        "WET-3",
+        "AP4-2025",
+        "AP119-1"
+      ],
+      "recallAt4": 1
+    },
+    {
+      "query": "Vijayawada proposed land use zoning plan map",
+      "expected": [
+        "APCRDA-ZDP"
+      ],
+      "retrieved": [
+        "APCRDA-ZDP",
+        "AP94-2018"
+      ],
+      "recallAt4": 1
+    },
+    {
+      "query": "Notified wetland categories and restrictions on construction",
+      "expected": [
+        "WET-3",
+        "WET-4"
+      ],
+      "retrieved": [
+        "WET-4",
+        "WET-3",
+        "APCRDA-ZDP",
+        "AP119-106"
+      ],
+      "recallAt4": 1
+    }
+  ]
+}
