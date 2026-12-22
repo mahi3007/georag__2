@@ -98,7 +98,7 @@ def run() -> None:
     print("   OK Stats:", stats_body["derived_validation"], "| transformer rows:", len(tc["rows"]), "| uncertainty rows:", ue["rows"])
 
     print("6. Testing /api/assess (ML + GIS + Screening + Offline RAG)...")
-    ra = client.get("/api/assess?lat=16.51800&lon=80.72832&top_k=3")
+    ra = client.get("/api/assess?lat=16.51800&lon=80.72832&top_k=5")
     assert ra.status_code == 200
     data = ra.json()
     assert data["in_study_area"] is True
@@ -109,13 +109,15 @@ def run() -> None:
     assert data["gis_factors"]["distance_roads_2025_m"] is not None
     assert data["gis_factors"]["distance_water_2020_m"] is not None
     assert data["gis_factors"]["distance_water_2025_m"] is not None
+    assert data["factor_deltas"]["road_distance_2020_to_2025_m"] is not None
+    assert data["factor_deltas"]["water_distance_2020_to_2025_m"] is not None
     assert data["rag"]["status"] == "ok", f"RAG failed: {data['rag']['status']}"
-    assert len(data["rag"]["evidence"]) == 3
+    assert len(data["rag"]["evidence"]) == 5
     syn = data["rag"]["synthesis"]
     assert syn["answer"], "Empty synthesis answer"
     assert syn["grounding"]["invalid_citations"] == [], f"Invalid citations: {syn['grounding']} | provider={syn['provider']}"
     assert len(syn["required_records"]) >= 2
-    print("   OK Assess (Veg->Built-up):", data["ml_model"]["transition_2015_2025"], "| elev:", data["gis_factors"]["elevation_m"], "| RAG hits:", len(data["rag"]["evidence"]), "| Grounding:", syn["grounding"]["grounding_score"], f"({syn['provider']})")
+    print("   OK Assess (Veg->Built-up):", data["ml_model"]["transition_2015_2025"], "| elev:", data["gis_factors"]["elevation_m"], "| road_Δ:", data["factor_deltas"]["road_distance_2020_to_2025_m"], "| RAG hits:", len(data["rag"]["evidence"]), "| Grounding:", syn["grounding"]["grounding_score"], f"({syn['provider']})")
     ra2 = client.get("/api/assess?lat=16.51746&lon=80.56689&top_k=2")
     assert ra2.status_code == 200 and ra2.json()["rag"]["status"] == "ok"
     assert ra2.json()["ml_model"]["predictions"]["2025"]["class_name"] == "Water"

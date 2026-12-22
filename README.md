@@ -10,34 +10,54 @@ Evidence-Grounded and Regulation-Aware Urban Land-Use Intelligence
 
 | Module | Directory | Status |
 |---|---|---|
-| **Web Portal & OGC WMS Service (Member 4)** | `portal/` | **Complete & Live** — FastAPI WMS 1.3.0 / 1.1.1 (27 local layers + verified ISRO Bhuvan / EOX / Terrestris WMS), 2015\|2025 swipe compare, grounded assessment synthesis, citation checker, JSON/print export, 10 SLD styles |
+| **Web Portal & OGC WMS Service (Member 4)** | `portal/` | **Complete & Live** — FastAPI WMS 1.3.0 / 1.1.1 (31 local layers, 37 catalog entries across 8 groups + verified ISRO Bhuvan / EOX / Terrestris WMS), draggable 2015\|2020\|2025 swipe compare, Transformer/Prithvi/uncertainty/change benchmarks (`portal/benchmarks/`), OSM 2020→2025 deltas, shareable pin URLs, grounded synthesis, citation checker, JSON/print export, 10 SLD styles |
 | **Offline Regulatory RAG + Eval** | `GeoRAG_Vijayawada/` & `portal/eval_rag.py` | **Complete** — 20 AP/GoI PDFs (18 indexed, **2,091 chunks**), local ONNX `all-MiniLM-L6-v2` + FAISS + SQLite FTS5 hybrid search (**100% Hit@5, 0.9750 MRR@5** on 20-query benchmark) |
-| **GIS Factor Maps & Screening** | `Factor_Maps/`, `GeoRAG_Vijayawada/gis/` | **Complete** — 11 aligned 30 m `EPSG:32644` rasters (`1200×1000`, 1,080 km²), `vijayawada.gpkg` vectors, 4 binary proxy screening masks |
-| **Trained ML Hybrid Track (Track B)** | `results/*.zip` | **Complete** — `temporal_residual_hybrid`: **90.11% OA**, 88.88% Bal Acc, 0.8883 Macro F1, 0.8325 Kappa; `boosted_spatial_hybrid`: 86.90% OA + 13-row ablation |
-| **Transformer Pipeline (Track A)** | `src/`, `models/` | **Code complete, NOT trained** — Swin, MTS, DLA-LViT, Prithvi-EO 2.0 (missing raw Landsat stacks & `Training_Samples_Vijayawada_AOI.csv`) |
+| **GIS Factor Maps & Screening** | `Factor_Maps/`, `GeoRAG_Vijayawada/gis/`, `portal/data/factors/` | **Complete** — 11 aligned 30 m `EPSG:32644` rasters (`1200×1000`, 1,080 km²), historical OSM 2020/2025 road & water distance layers, `vijayawada.gpkg` vectors, 4 binary proxy screening masks |
+| **Trained ML Hybrid Track (Track B)** | `results/*.zip`, `GeoRAG_X_Teammate_Handoff/01_Temporal_Hybrid/` | **Complete** — `temporal_residual_hybrid`: **90.11% OA** (298,340 px; **90.24%** on 20k patch-valid subset), 88.88% Bal Acc, 0.8883 Macro F1, 0.8325 Kappa; `boosted_spatial_hybrid`: 86.90% OA + 13-row ablation |
+| **Compact Transformers & Prithvi-EO 2.0** | `GeoRAG_X_Teammate_Handoff/02_Transformer_Training/`, `05_Prithvi_Training/` | **Checkpoints & metrics complete** — On identical 20,000 held-out px: Prithvi + Landsat hybrid **88.54%**, MTS compact **84.86%**, DLA-LViT compact **84.85%**, Swin compact **84.75%**, Prithvi frozen 300M head **77.63%** |
+| **Transformer Pipeline (Track A full training)** | `src/`, `models/` | **Code complete, NOT trained** — Full-resolution Swin, MTS, DLA-LViT, Prithvi-EO 2.0 (missing raw Landsat stacks & `Training_Samples_Vijayawada_AOI.csv`) |
 
 ### Run the Live Web Portal (Windows PowerShell)
 
 ```powershell
+# 0. Install portal runtime dependencies
+pip install -r portal/requirements.txt
+
 # 1. Extract Track B rasters, compute derived change maps & export SLDs (idempotent)
+#    (Fresh clones without GeoTIFFs: download the ~4 MB derived raster bundle
+#     from a GitHub Release into portal/data/, or run prepare_layers.py after
+#     placing results/*.zip + Factor_Maps/ + GeoRAG_Vijayawada/ locally.)
 python portal/prepare_layers.py
 
-# 2. Start WMS + GeoRAG-X Web Portal
-uvicorn server:app --app-dir portal --host 127.0.0.1 --port 8000
-# Open http://127.0.0.1:8000
-# Optional LLM env vars: GEMINI_API_KEY, OPENAI_API_KEY, or OLLAMA_URL
+# 2. Configure optional LLM key in portal/.env (gitignored; copy from portal/.env.example)
+#    Supports GEMINI_API_KEY, OPENAI_API_KEY, or OLLAMA_URL; falls back to extractive mode.
 
-# 3. Verify portal, WMS, security, Bhuvan proxy & RAG benchmark
+# 3. Start WMS + GeoRAG-X Web Portal
+uvicorn server:app --app-dir portal --host 127.0.0.1 --port 8000
+# Open http://127.0.0.1:8000 (share pins with ?lat=16.5180&lon=80.7283&year=2025)
+
+# 4. Verify portal, WMS, security, Bhuvan proxy & RAG benchmark
 python portal/test_portal.py
 python portal/eval_rag.py
 ```
 
 ### Critical: 3 Distinct LULC Class-ID Schemas
 
-Do **not** mix palettes across tracks:
-- **Track B trained hybrid (`results/*.zip`, portal default):** `1=Built-up, 2=Vegetation, 3=Water, 4=Open Land, 255=NoData`
-- **Track A Transformers (`src/georag/config.py`):** `0=Background, 1=Water, 2=Urban, 3=Soil, 4=Vegetation, 255=NoData`
-- **Reference Factor/GIS (`Factor_Maps/`, `GeoRAG_Vijayawada/gis/rasters/`):** `1=Water, 2=Trees/Forest, 3=Cropland, 4=Built-up, 5=Grass/Shrub, 6=Wetland, 7=Bare Ground, 255=NoData`
+Do **not** mix palettes, GeoTIFFs, or metrics across these three schemas:
+
+| ID | Track B Hybrid & Handoff (`results/*.zip`, `portal/`, `GeoRAG_X_Teammate_Handoff/`) | Track A Pipeline (`src/georag/config.py`) | Reference Factor/GIS (`Factor_Maps/`, `GeoRAG_Vijayawada/gis/rasters/`) |
+|---:|---|---|---|
+| `0` | — | Background | — |
+| `1` | Built-up (`#d62728`) | Water | Water |
+| `2` | Vegetation (`#2ca02c`) | Urban | Trees / Forest |
+| `3` | Water (`#1f77b4`) | Soil | Cropland |
+| `4` | Open Land (`#bcbd22`) | Vegetation | Built-up |
+| `5` | — | — | Grass / Shrub |
+| `6` | — | — | Wetland |
+| `7` | — | — | Bare Ground |
+| `255` | NoData | NoData | NoData |
+
+> **Academic prototype note:** All ML maps are model predictions (not field-verified ground truth), 30 m screening flags are proxy review triggers (not statutory FTL/setback lines), and the regulatory PDF archive is a research prototype (not exhaustive consolidated law). Because `*.tif` and `portal/data/` are gitignored, publish `portal/data/` (~4 MB) as a GitHub Release archive if sharing the repo with evaluators who need live map tiles on a fresh clone.
 
 ---
 

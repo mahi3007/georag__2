@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Compile-check Python sources
+        run: |
+          python -m py_compile \
+            portal/server.py \
+            portal/wms_catalog.py \
+            portal/llm_engine.py \
+            portal/test_portal.py \
+            GeoRAG_X_Teammate_Handoff/01_Temporal_Hybrid/train_map.py \
+            GeoRAG_X_Teammate_Handoff/01_Temporal_Hybrid/train_temporal.py \
+            GeoRAG_X_Teammate_Handoff/01_Temporal_Hybrid/custom_models.py
+
+      - name: AST lint check (no unused imports, bare excepts, or asserts)
+        run: |
+          python - <<'PY'
+          import ast
+          from pathlib import Path
+
+          files = [
+              "portal/server.py",
+              "GeoRAG_X_Teammate_Handoff/01_Temporal_Hybrid/train_map.py",
+              "GeoRAG_X_Teammate_Handoff/01_Temporal_Hybrid/train_temporal.py",
+          ]
+          for rel in files:
+              tree = ast.parse(Path(rel).read_text(encoding="utf-8"), filename=rel)
+              imported = {}
+              used = set()
+              for node in ast.walk(tree):
+                  if isinstance(node, ast.Import):
+                      for a in node.names:
+                          imported[a.asname or a.name.split(".")[0]] = node.lineno
+                  elif isinstance(node, ast.ImportFrom) and node.module != "__future__":
+                      for a in node.names:
+                          imported[a.asname or a.name] = node.lineno
+                  elif isinstance(node, ast.Name):
+                      used.add(node.id)
+              unused = [(n, ln) for n, ln in imported.items() if n not in used]
+              bare = [n.lineno for n in ast.walk(tree) if isinstance(n, ast.ExceptHandler) and n.type is None]
+              asserts = [n.lineno for n in ast.walk(tree) if isinstance(n, ast.Assert)]
+              if unused or bare or asserts:
+                  raise SystemExit(f"{rel}: unused={unused} bare_except={bare} asserts={asserts}")
+              print(f"OK {rel}")
+          PY
+
+      - name: Validate tracked benchmark JSON/CSV files
+        run: |
+          python - <<'PY'
+          import csv, json
+          from pathlib import Path
+
+          b = Path("portal/benchmarks")
+          rows = list(csv.DictReader((b / "Transformer_Comparison.csv").open(encoding="utf-8-sig")))
+          if len(rows) != 8:
+              raise SystemExit(f"Expected 8 Transformer comparison rows, got {len(rows)}")
+          ue = json.loads((b / "uncertainty_evaluation.json").read_text(encoding="utf-8"))
+          if ue.get("rows") != 298340:
+              raise SystemExit(f"Unexpected uncertainty row count: {ue.get('rows')}")
+          ce = json.loads((b / "change_evaluation.json").read_text(encoding="utf-8"))
+          if set(ce.get("periods", {}).keys()) != {"2015-2020", "2020-2025", "2015-2025"}:
+              raise SystemExit(f"Unexpected change validation periods: {ce.get('periods', {}).keys()}")
+          print("Benchmark files valid!")
+          PY
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Check portal JavaScript syntax
+        run: node --check portal/static/app.js

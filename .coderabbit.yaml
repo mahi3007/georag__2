@@ -1,0 +1,26 @@
+language: "en-US"
+early_access: false
+
+reviews:
+  profile: "chill"
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  collapse_walkthrough: false
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    - "!**/*.zip"
+    - "!**/*.tif"
+    - "!**/*.tiff"
+    - "!**/*.pbf"
+    - "!GeoRAG_X_Teammate_Handoff/04_Portal_Demo/data.js"
+    - "!**/__pycache__/**"
+  path_instructions:
+    - path: "portal/server.py"
+      instructions: "Check FastAPI lifespan usage (no deprecated on_event), WMS BBOX/CRS validation, cache-key precision, and proxy SSRF allowlisting."
+    - path: "GeoRAG_X_Teammate_Handoff/01_Temporal_Hybrid/*.py"
+      instructions: "Check rasterio dtype/nodata handling, spatial block leakage guards (use explicit ValueError, not assert), and NaN-safe feature aggregation."
+    - path: "portal/static/*.js"
+      instructions: "Verify all dynamic text inserted into HTML is escaped with escapeHtml() and keep changes consistent with the archival-atlas CSS variables."

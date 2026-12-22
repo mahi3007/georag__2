@@ -149,12 +149,30 @@
     document.querySelectorAll(".tab-pane").forEach((p) => p.classList.toggle("active", p.id === `tab-${tab}`));
   }
 
+  // Shareable URL state (?lat=...&lon=...&year=...)
+  function syncUrlState(lat, lon) {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("year", currentYear);
+      if (Number.isFinite(lat) && Number.isFinite(lon)) {
+        url.searchParams.set("lat", lat.toFixed(5));
+        url.searchParams.set("lon", lon.toFixed(5));
+      }
+      window.history.replaceState({}, "", url.toString());
+    } catch (_) { /* ignore history restrictions */ }
+  }
+
   // Year switcher
   function setYear(y) {
     if (y === currentYear) return;
     currentYear = y;
     document.querySelectorAll(".year-btn").forEach((b) => b.classList.toggle("active", b.dataset.year === y));
     refreshYearAwareLayers();
+    if (lastAssessment?.coordinates) {
+      syncUrlState(lastAssessment.coordinates.lat, lastAssessment.coordinates.lon);
+    } else {
+      syncUrlState();
+    }
   }
   document.querySelectorAll(".year-btn").forEach((btn) => {
     btn.addEventListener("click", () => setYear(btn.dataset.year));
@@ -712,6 +730,7 @@
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const d = await res.json();
       recordPin(d.coordinates.lat, d.coordinates.lon, d.ml_model.predictions["2025"].class_name);
+      syncUrlState(d.coordinates.lat, d.coordinates.lon);
       renderAssessment(d);
     } catch (err) {
       $("assess-body").innerHTML = `<div class="note-bar">Assessment request failed: ${escapeHtml(err.message)}</div>`;
@@ -722,6 +741,13 @@
     return v === null || v === undefined ? "—" : `${v}${unit}`;
   }
 
+  function fmtDelta(v, label) {
+    if (v === null || v === undefined) return "—";
+    const sign = v > 0 ? "+" : "";
+    const dir = v < 0 ? `closer to ${label}` : (v > 0 ? `farther from ${label}` : "unchanged");
+    return `${sign}${v} m (${dir})`;
+  }
+
   function renderAssessment(d) {
     lastAssessment = d;
     const ml = d.ml_model;
@@ -729,6 +755,7 @@
     const p20 = ml.predictions["2020"];
     const p25 = ml.predictions["2025"];
     const g = d.gis_factors;
+    const fd = d.factor_deltas || {};
     const fl = d.screening_flags.flags;
     const syn = d.rag.synthesis || null;
     const grd = syn?.grounding || null;
@@ -773,8 +800,9 @@
           <div class="kv-k">Position</div><div class="kv-v">${d.coordinates.lat.toFixed(5)} N, ${d.coordinates.lon.toFixed(5)} E</div>
         </div>
         <div class="btn-row">
+          <button class="ctrl-btn" id="btn-copy-link" style="flex:1;justify-content:center;">Copy link</button>
           <button class="ctrl-btn" id="btn-export-json" style="flex:1;justify-content:center;">Export JSON</button>
-          <button class="ctrl-btn" id="btn-export-print" style="flex:1;justify-content:center;">Print report</button>
+          <button class="ctrl-btn" id="btn-export-print" style="flex:1;justify-content:center;">Print</button>
         </div>
         ${pinsHtml}
       </div>
@@ -820,7 +848,10 @@
           <div class="kv-k">Water dist. (2025 OSM)</div><div class="kv-v">${fmt(g.distance_water_2025_m, " m")}</div>
           <div class="kv-k">River dist. (2026 OSM)</div><div class="kv-v">${fmt(g.distance_rivers_m_osm2026, " m")}</div>
           <div class="kv-k">Built-up dist. (2015)</div><div class="kv-v">${fmt(g.distance_builtup_2015_m, " m")}</div>
+          <div class="kv-k">Road Δ (2020 to 2025)</div><div class="kv-v">${escapeHtml(fmtDelta(fd.road_distance_2020_to_2025_m, "roads"))}</div>
+          <div class="kv-k">Water Δ (2020 to 2025)</div><div class="kv-v">${escapeHtml(fmtDelta(fd.water_distance_2020_to_2025_m, "water"))}</div>
         </div>
+        ${fd.note ? `<p class="stat-note" style="margin:6px 0 0;">${escapeHtml(fd.note)}</p>` : ""}
       </div>
 
       <div class="block">
@@ -857,6 +888,19 @@
       </div>
     `;
 
+    $("btn-copy-link")?.addEventListener("click", async () => {
+      const btn = $("btn-copy-link");
+      const url = new URL(window.location.href);
+      url.searchParams.set("year", currentYear);
+      url.searchParams.set("lat", d.coordinates.lat.toFixed(5));
+      url.searchParams.set("lon", d.coordinates.lon.toFixed(5));
+      try {
+        await navigator.clipboard.writeText(url.toString());
+        if (btn) { btn.textContent = "Copied"; setTimeout(() => { btn.textContent = "Copy link"; }, 1400); }
+      } catch (_) {
+        window.prompt("Copy shareable location link:", url.toString());
+      }
+    });
     $("btn-export-json")?.addEventListener("click", () => {
       if (!lastAssessment) return;
       const blob = new Blob([JSON.stringify(lastAssessment, null, 2)], { type: "application/json" });
@@ -1173,6 +1217,19 @@
       const res = await fetch("/api/catalog");
       renderCatalog(await res.json());
       loadStats();
+      const params = new URLSearchParams(window.location.search);
+      const urlYear = params.get("year");
+      if (urlYear && ["2015", "2020", "2025"].includes(urlYear)) setYear(urlYear);
+      const latRaw = params.get("lat");
+      const lonRaw = params.get("lon");
+      if (latRaw !== null && lonRaw !== null) {
+        const la = parseFloat(latRaw);
+        const lo = parseFloat(lonRaw);
+        if (Number.isFinite(la) && Number.isFinite(lo) && la >= -90 && la <= 90 && lo >= -180 && lo <= 180) {
+          map.setView([la, lo], 13);
+          runAssessment(la, lo);
+        }
+      }
     } catch (err) {
       $("layer-groups").innerHTML = `<div class="note-bar">Failed to load catalog: ${escapeHtml(err.message)}</div>`;
     }

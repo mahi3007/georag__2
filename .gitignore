@@ -12,6 +12,7 @@ data/
 drive-download-*.zip
 GeoRAG_Vijayawada.zip
 Factor_Maps.zip
+georag__2-main.zip
 results/dataset/
 results/*/checkpoints/
 results/logs/

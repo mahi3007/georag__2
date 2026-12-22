@@ -824,6 +824,21 @@ def api_assess(
     }
     gis_factors = {k: (None if v is None else round(v, 3)) for k, v in gis_factors.items()}
 
+    def _dist_delta(d_from: Optional[float], d_to: Optional[float]) -> Optional[float]:
+        if d_from is None or d_to is None:
+            return None
+        return round(d_to - d_from, 3)
+
+    factor_deltas = {
+        "road_distance_2020_to_2025_m": _dist_delta(
+            gis_factors["distance_roads_2020_m"], gis_factors["distance_roads_2025_m"]
+        ),
+        "water_distance_2020_to_2025_m": _dist_delta(
+            gis_factors["distance_water_2020_m"], gis_factors["distance_water_2025_m"]
+        ),
+        "note": "Signed 2025 minus 2020 OSM Euclidean distance (negative = closer). Reflects both real growth and expanded OSM mapping completeness.",
+    }
+
     ref_lulc_val = _sample_raster_lonlat(GIS_DIR / "rasters" / "lulc_2025.tif", lon, lat)
     ref_lulc_id = int(round(ref_lulc_val)) if ref_lulc_val is not None else None
     raw_ref_name = FACTOR_LULC_COLORS.get(ref_lulc_id, (None, "Outside / NoData"))[1] if ref_lulc_id is not None else "Outside / NoData"
@@ -911,6 +926,7 @@ def api_assess(
             "schema": "factor_lulc_ref (7-class Esri/IO Sentinel-2 10m resampled to 30m)",
         },
         "gis_factors": gis_factors,
+        "factor_deltas": factor_deltas,
         "screening_flags": flags_payload,
         "rag": {
             "status": rag_status,
