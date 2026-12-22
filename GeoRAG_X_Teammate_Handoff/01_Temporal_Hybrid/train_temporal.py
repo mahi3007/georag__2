@@ -20,8 +20,11 @@ from train_map import YEARS, NAMES, NODATA, changes, nodes, read_grids, scores, 
 def temporal_features(grids, profile, factors):
     parts = []
     for name in ("elevation", "slope", "population_density"):
+        factor_path = factors / (name + ".tif")
+        if not factor_path.exists():
+            raise FileNotFoundError(f"Required factor raster not found: {factor_path}")
         target = np.full(grids.shape[1:3], np.nan, dtype=np.float32)
-        with rasterio.open(factors / (name+".tif")) as ds:
+        with rasterio.open(factor_path) as ds:
             reproject(rasterio.band(ds,1),target,src_nodata=ds.nodata,dst_nodata=np.nan,
                       dst_transform=profile["transform"],dst_crs=profile["crs"],resampling=Resampling.nearest)
         parts.append(target)
@@ -75,11 +78,15 @@ def run(root, factors, output, reference):
     rr,cc=np.indices(label.shape[1:])
     lon,lat=rasterio.transform.xy(profile["transform"],rr.ravel(),cc.ravel())
     east,north=transform(profile["crs"],"EPSG:32644",lon,lat)
-    e=np.floor(np.asarray(east).reshape(rr.shape)[row,col]/1000).astype(int)
-    n=np.floor(np.asarray(north).reshape(rr.shape)[row,col]/1000).astype(int)
-    groups=e*10000+n
+    e=np.floor(np.asarray(east).reshape(rr.shape)[row,col]/1000).astype(np.int64)
+    n=np.floor(np.asarray(north).reshape(rr.shape)[row,col]/1000).astype(np.int64)
+    groups=e*100_000+n
     pool=np.flatnonzero(np.isin(e%12,[0,1,2,3,4,5]))
     held=np.flatnonzero(np.isin(e%12,[7,8,9,10]))
+    if len(pool) == 0 or len(held) == 0:
+        raise ValueError(f"Empty spatial split: pool={len(pool)}, held={len(held)}")
+    if not Path(reference).exists():
+        raise FileNotFoundError(f"Reference predictions CSV not found: {reference}")
     old=pd.read_csv(reference)
     if not np.array_equal(old[["year","row","col","reference"]].to_numpy(),
                           np.column_stack((np.asarray(YEARS)[yr[held]],row[held],col[held],y[held]+1))):
@@ -88,6 +95,8 @@ def run(root, factors, output, reference):
         raise ValueError("Spatial leakage detected: training and held-out blocks overlap")
     fit=np.sort(np.random.default_rng(91).choice(pool,min(220000,len(pool)),replace=False))
     print(f"Training: {len(fit):,}; held-out: {len(held):,}",flush=True)
+    if len(np.unique(groups[fit])) < 3:
+        raise ValueError("At least 3 unique spatial blocks are required for 3-fold GroupKFold")
     oof=np.empty((len(fit),4),np.float32)
     for i,(a,b) in enumerate(GroupKFold(3).split(x[fit],y[fit],groups[fit]),1):
         oof[b]=boosted(x,y,fit[a]).predict(x[fit[b]],output_margin=True)
@@ -111,7 +120,9 @@ def run(root, factors, output, reference):
         return margins.argmax(1),(margins+.25*delta).argmax(1)
 
     single,hybrid=predict(x[held],c[held])
-    preds={"previous_multiscale_hybrid":old.boosted_spatial_hybrid.to_numpy()-1,
+    if "boosted_spatial_hybrid" not in old.columns:
+        raise ValueError(f"Reference CSV is missing 'boosted_spatial_hybrid' column: {reference}")
+    preds={"previous_multiscale_hybrid":old["boosted_spatial_hybrid"].to_numpy()-1,
            "temporal_stage_one":single,"temporal_residual_hybrid":hybrid}
     table=pd.DataFrame({k:scores(y[held],v) for k,v in preds.items()},
                        index=["OA","Balanced accuracy","Macro F1","Kappa"]).T

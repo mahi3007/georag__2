@@ -94,7 +94,7 @@ def read_grids(root):
 
 def scores(truth, prediction):
     return [np.mean(truth == prediction), balanced_accuracy_score(truth, prediction),
-            f1_score(truth, prediction, average="macro"), cohen_kappa_score(truth, prediction)]
+            f1_score(truth, prediction, average="macro", zero_division=0), cohen_kappa_score(truth, prediction)]
 
 
 def fit_stage_one(x, y, fit, targets):
@@ -112,7 +112,7 @@ def nodes(x, context, logits):
 
 
 def write_map(path, image, profile):
-    profile = dict(profile, count=1, dtype="uint8", nodata=NODATA, compress="deflate")
+    profile = dict(profile, driver="GTiff", count=1, dtype="uint8", nodata=NODATA, compress="deflate")
     with rasterio.open(path, "w", **profile) as output:
         output.write(image, 1)
         output.update_tags(class_1=NAMES[0], class_2=NAMES[1], class_3=NAMES[2], class_4=NAMES[3])
@@ -163,9 +163,9 @@ def main():
     rr, cc = np.indices(label.shape[1:])
     lon, lat = rasterio.transform.xy(profile["transform"], rr.ravel(), cc.ravel())
     e, n = transform(profile["crs"], "EPSG:32644", lon, lat)
-    east = np.floor(np.asarray(e) / 1000).astype(int)
-    north = np.floor(np.asarray(n) / 1000).astype(int)
-    block = (east * 10000 + north).reshape(rr.shape)[row, col]
+    east = np.floor(np.asarray(e) / 1000).astype(np.int64)
+    north = np.floor(np.asarray(n) / 1000).astype(np.int64)
+    block = (east * 100_000 + north).reshape(rr.shape)[row, col]
     # Deterministic contiguous strips with 1 km guard blocks between roles.
     strip = east.reshape(rr.shape)[row, col] % 12
     train_rows = np.flatnonzero(np.isin(strip, [0, 1, 2, 3, 4, 5]))
@@ -178,6 +178,8 @@ def main():
     cap = min(150000, len(train_rows))
     fit = np.sort(rng.choice(train_rows, size=cap, replace=False))
     print(f"Training sample {len(fit)}; held-out pixels {len(test_rows)}", flush=True)
+    if len(np.unique(block[fit])) < 3:
+        raise ValueError("At least 3 unique spatial blocks are required for 3-fold GroupKFold")
     oof = np.empty((len(fit), 4), np.float32)
     for a, b in GroupKFold(3).split(x[fit], y[fit], block[fit]):
         output, _, _ = fit_stage_one(x, y, fit[a], [x[fit[b]]])
@@ -211,7 +213,10 @@ def main():
     pred = {"same_feature_xgboost": baseline.predict(x[test_rows]), "custom_stage_one": held.argmax(1),
             "custom_hybrid": hybrid}
     test_y = y[test_rows]
-    old = pd.read_csv(cfg.reference if cfg.reference else "outputs/fresh_member2/results/held_out_predictions.csv")
+    ref_path = cfg.reference if cfg.reference else Path("outputs/fresh_member2/results/held_out_predictions.csv")
+    if not ref_path.exists():
+        raise FileNotFoundError(f"Reference predictions CSV not found: {ref_path}. Pass --reference explicitly.")
+    old = pd.read_csv(ref_path)
     if not np.array_equal(
         old[["year", "row", "col", "reference"]].to_numpy(),
         np.column_stack((np.asarray(YEARS)[year[test_rows]], row[test_rows], col[test_rows], test_y + 1)),
